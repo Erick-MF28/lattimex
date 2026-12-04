@@ -1,5 +1,5 @@
 # Copyright (c) 2026 LATTIMEX. Licencia MIT (ver LICENSE).
-"""Ventana de inicio de LATTIMEX para quien no usa la terminal.
+"""Ventana de inicio de Comercial Planner 2.0 (edición de implementación de LATTIMEX).
 
     python -m lattimex app
 
@@ -20,10 +20,11 @@ from pathlib import Path
 
 from . import __version__, ENGINE_VERSION
 
-PLANNER_URL = "https://lattimex.com/planner"
-PORT = 8765
+# Comercial Planner se sirve desde este mismo equipo; puerto propio para convivir con la versión gratuita (8765).
+PORT = 8770
+PLANNER_URL = f"http://127.0.0.1:{PORT}/"
 FROZEN = getattr(sys, "frozen", False)
-APP_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "LATTIMEX"
+APP_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ComercialPlanner"
 SETTINGS = APP_DIR / "launcher.json"
 DEFAULT_DATA = APP_DIR / "data" if FROZEN else Path(__file__).resolve().parent.parent / "data"
 ASSETS = Path(__file__).resolve().parent / "assets"   # logotipo e ícono (marca LATTIMEX, ver NOTICE)
@@ -45,8 +46,8 @@ CITIES = {
 ES = locale.getdefaultlocale()[0] or ""
 ES = ES.lower().startswith("es")
 T = {
-    "title": ("LATTIMEX", "LATTIMEX"),
-    "subtitle": ("Motor de ruteo con acomodo 3D, en su computadora", "Vehicle routing with 3D loading, on your computer"),
+    "title": ("Comercial Planner", "Comercial Planner"),
+    "subtitle": ("Comercial Planner 2.0 · ruteo con ventanas de entrega y acomodo 3D, en su computadora", "Comercial Planner 2.0 · routing with delivery windows and 3D loading, on your computer"),
     "starting": ("Iniciando el motor local…", "Starting the local engine…"),
     "running": ("Motor local listo en http://127.0.0.1:{port} · mapa {map}", "Local engine ready at http://127.0.0.1:{port} · map {map}"),
     "nomap": ("Falta el mapa de su ciudad. Elíjala y presione Preparar mapa (se descarga una sola vez).",
@@ -58,13 +59,18 @@ T = {
     "open": ("Abrir el Planner", "Open the Planner"), "folder": ("Abrir carpeta de datos", "Open data folder"),
     "change": ("Cambiar carpeta…", "Change folder…"), "quit": ("Detener y salir", "Stop and quit"),
     "data": ("Datos: {path}", "Data: {path}"),
-    "already": ("LATTIMEX ya está en ejecución. Se abrirá el Planner.", "LATTIMEX is already running. The Planner will open."),
+    "already": ("Comercial Planner ya está en ejecución. Se abrirá el Planner.", "Comercial Planner is already running. The Planner will open."),
     "error": ("No se pudo iniciar el motor: {e}", "The engine could not start: {e}"),
     "bbox": ("Escriba el rectángulo como sur,oeste,norte,este (grados decimales).", "Enter the box as south,west,north,east (decimal degrees)."),
-    "privacy": ("Sus datos se quedan en esta computadora. El Planner se abre en el navegador y se conecta solo a este motor.",
+    "range": ("Rango (sur, oeste, norte, este)", "Range (south, west, north, east)"),
+    "grow": ("+5 km por lado", "+5 km each side"),
+    "mapbtn": ("Mapa…", "Map…"),
+    "maphint": ("Las guías y los CEDIS deben quedar dentro de este rectángulo. Ajústelo y pulse Preparar mapa: se descarga de nuevo y el Planner se reinicia con él.",
+                "Guides and depots must fall inside this box. Adjust it and press Prepare map: it is downloaded again and the Planner restarts with it."),
+    "privacy": ("Sus datos se quedan en esta computadora. El Planner se abre en el navegador desde este mismo equipo, sin pasar por internet.",
                 "Your data stays on this computer. The Planner opens in the browser and connects only to this engine."),
-    "license": ("Motor: licencia MIT · Planner: uso gratuito · Datos de calles © colaboradores de OpenStreetMap (ODbL)",
-                "Engine: MIT license · Planner: free to use · Street data © OpenStreetMap contributors (ODbL)"),
+    "license": ("Software libre (MIT) · Datos de calles © colaboradores de OpenStreetMap (ODbL)",
+                "Free software (MIT) · Street data © OpenStreetMap contributors (ODbL)"),
 }
 
 
@@ -120,7 +126,7 @@ class Launcher:
 
         _dpi_aware()
         self.root = tk.Tk()
-        self.root.title("LATTIMEX")
+        self.root.title("Comercial Planner")
         # Escala de Windows (100 %, 150 %, 200 %…): medidas y logotipo nítidos en cualquier pantalla.
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         px = lambda v: int(v * self.scale)
@@ -152,7 +158,8 @@ class Launcher:
         tk.Label(head, text=tr("subtitle"), fg="#9ba7c0", bg="#0a1222", font=("Segoe UI", 10)).pack(anchor="w", padx=18, pady=(2, 14))
 
         self.status = tk.StringVar(value=tr("starting"))
-        ttk.Label(self.root, textvariable=self.status, wraplength=590, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(14, 6), **pad)
+        self.status_label = ttk.Label(self.root, textvariable=self.status, wraplength=590, font=("Segoe UI", 10, "bold"))
+        self.status_label.pack(anchor="w", pady=(14, 6), **pad)
 
         self.map_box = ttk.Frame(self.root)
         ttk.Label(self.map_box, text=tr("city")).grid(row=0, column=0, sticky="w")
@@ -160,10 +167,14 @@ class Launcher:
         values = [*CITIES, tr("other")]
         self.city_combo = ttk.Combobox(self.map_box, textvariable=self.city, values=values, state="readonly", width=34)
         self.city_combo.grid(row=0, column=1, padx=8)
-        self.bbox = tk.StringVar()
-        self.bbox_entry = ttk.Entry(self.map_box, textvariable=self.bbox, width=34)
+        self.bbox = tk.StringVar(value=",".join(f"{v:.4f}" for v in CITIES[self.city.get()]))
+        ttk.Label(self.map_box, text=tr("range")).grid(row=1, column=0, sticky="w", pady=6)
+        self.bbox_entry = ttk.Entry(self.map_box, textvariable=self.bbox, width=36)
+        self.bbox_entry.grid(row=1, column=1, padx=8, pady=6, sticky="we")
+        ttk.Button(self.map_box, text=tr("grow"), command=self._grow).grid(row=1, column=2, sticky="we")
         self.prepare_btn = ttk.Button(self.map_box, text=tr("prepare"), command=self.prepare_map)
-        self.prepare_btn.grid(row=0, column=2)
+        self.prepare_btn.grid(row=0, column=2, sticky="we")
+        ttk.Label(self.map_box, text=tr("maphint"), wraplength=560, foreground="#4a5468").grid(row=2, column=0, columnspan=3, sticky="w")
         self.city_combo.bind("<<ComboboxSelected>>", self._city_changed)
 
         actions = ttk.Frame(self.root)
@@ -171,6 +182,7 @@ class Launcher:
         self.open_btn = ttk.Button(actions, text=tr("open"), command=lambda: webbrowser.open(PLANNER_URL), state="disabled")
         self.open_btn.pack(side="left")
         ttk.Button(actions, text=tr("folder"), command=self.open_folder).pack(side="left", padx=6)
+        ttk.Button(actions, text=tr("mapbtn"), command=self.show_map_box).pack(side="left", padx=(0, 6))
         ttk.Button(actions, text=tr("change"), command=self.change_folder).pack(side="left")
         ttk.Button(actions, text=tr("quit"), command=self.quit).pack(side="right")
 
@@ -180,14 +192,44 @@ class Launcher:
 
         self.log = tk.Text(self.root, height=9, wrap="word", font=("Consolas", 9), bg="#f6f5f1", relief="flat")
         self.log.pack(fill="both", expand=True, pady=(4, 6), **pad)
-        ttk.Label(self.root, text=f"{tr('license')} · LATTIMEX {__version__} · {ENGINE_VERSION}",
+        ttk.Label(self.root, text=f"{tr('license')} · Comercial Planner {__version__} · {ENGINE_VERSION}",
                   foreground="#5f6779", font=("Segoe UI", 8), wraplength=590).pack(anchor="w", pady=(0, 10), **pad)
 
     def _city_changed(self, _event=None) -> None:
-        if self.city.get() == tr("other"):
-            self.bbox_entry.grid(row=1, column=1, padx=8, pady=6, sticky="we")
-        else:
-            self.bbox_entry.grid_forget()
+        if self.city.get() in CITIES:
+            self.bbox.set(",".join(f"{v:.4f}" for v in CITIES[self.city.get()]))
+
+    def _grow(self, km: float = 5.0) -> None:
+        import math
+        try:
+            s, w, n, e = (float(v) for v in self.bbox.get().split(","))
+        except ValueError:
+            self.status.set(tr("bbox"))
+            return
+        dlat, dlng = km / 111.32, km / (111.32 * math.cos(math.radians((s + n) / 2)))
+        self.bbox.set(",".join(f"{v:.4f}" for v in (s - dlat, w - dlng, n + dlat, e + dlng)))
+
+    def current_bbox(self) -> list[float] | None:
+        name = self.settings.get("map") if self.settings.get("map") in self.maps() else (self.maps() or [None])[0]
+        if not name:
+            return None
+        try:
+            meta = json.loads((self.data_dir / "maps" / f"{name}.json").read_text(encoding="utf-8"))
+            if meta.get("bbox"):
+                return meta["bbox"]
+            head = (self.data_dir / "maps" / f"{name}.roads.json").open("rb").read(4096).decode("utf-8", "ignore")
+            i = head.index('"bbox":[') + 8
+            return [float(x) for x in head[i:head.index("]", i)].split(",")]
+        except (OSError, ValueError):
+            return None
+
+    def show_map_box(self) -> None:
+        """Cambiar o ampliar el mapa con el Planner ya en uso: parte del rectángulo actual."""
+        actual = self.current_bbox()
+        if actual:
+            self.city.set(tr("other"))
+            self.bbox.set(",".join(f"{v:.4f}" for v in actual))
+        self.map_box.pack(fill="x", padx=18, pady=(0, 6), after=self.status_label)
 
     def _drain_logs(self) -> None:
         while not self.logs.empty():
@@ -203,7 +245,7 @@ class Launcher:
     def start_server(self) -> None:
         if not self.maps():
             self.status.set(tr("nomap"))
-            self.map_box.pack(fill="x", padx=18, pady=(0, 6))
+            self.map_box.pack(fill="x", padx=18, pady=(0, 6), after=self.status_label)
             return
         self.map_box.pack_forget()
         self.status.set(tr("starting"))
@@ -219,7 +261,7 @@ class Launcher:
             self.root.after(0, lambda: self._ready(name))
             self.server.serve_forever()
         except Exception as exc:                    # noqa: BLE001 - se muestra al usuario
-            self.root.after(0, lambda: self.status.set(tr("error", e=exc)))
+            self.root.after(0, lambda e=exc: self.status.set(tr("error", e=e)))
 
     def _ready(self, name: str) -> None:
         self.status.set(tr("running", port=PORT, map=name))
@@ -236,16 +278,22 @@ class Launcher:
             self.server = None
 
     def prepare_map(self) -> None:
-        if self.city.get() == tr("other"):
-            try:
-                bbox = tuple(float(v) for v in self.bbox.get().split(","))
-                assert len(bbox) == 4 and bbox[0] < bbox[2] and bbox[1] < bbox[3]
-                name = "ciudad"
-            except (ValueError, AssertionError):
-                self.status.set(tr("bbox"))
-                return
+        try:
+            bbox = tuple(float(v) for v in self.bbox.get().split(","))
+            assert len(bbox) == 4 and bbox[0] < bbox[2] and bbox[1] < bbox[3]
+        except (ValueError, AssertionError):
+            self.status.set(tr("bbox"))
+            return
+        city = self.city.get()
+        ref = CITIES[city] if city in CITIES else self.current_bbox()
+        if ref and not _overlap(bbox, ref):
+            # otra zona: nombre propio por su centro, para no reemplazar el mapa de la ciudad elegida ni el actual
+            name = "mapa_" + "_".join(f"{v:.2f}".replace("-", "m").replace(".", "") for v in
+                                      ((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2))
         else:
-            bbox, name = CITIES[self.city.get()], _slug(self.city.get())
+            name = _slug(city) if city in CITIES else (self.settings.get("map") or "ciudad")
+            if city in CITIES and tuple(round(v, 4) for v in bbox) != tuple(round(v, 4) for v in CITIES[city]):
+                name += "_ajustado"
         self.prepare_btn.configure(state="disabled")
         self.status.set(tr("preparing"))
 
@@ -253,15 +301,14 @@ class Launcher:
             try:
                 from . import maps
                 source = self.data_dir / "osm" / f"{name}.osm"
-                if not source.exists():
-                    maps.download_osm(bbox, source)
+                maps.download_osm(bbox, source)       # siempre con el rango escrito (puede ser una ampliación)
                 meta = maps.build_map(source, name, self.data_dir / "maps")
                 print(f"Mapa listo: {meta['name']} ({meta['nodes']:,} nodos)")
                 self.settings["map"] = name
                 save_settings(self.settings)
-                self.root.after(0, self.start_server)
+                self.root.after(0, lambda: (self.stop_server(), self.open_btn.configure(state="disabled"), self.start_server()))
             except Exception as exc:                # noqa: BLE001
-                self.root.after(0, lambda: self.status.set(tr("error", e=exc)))
+                self.root.after(0, lambda e=exc: self.status.set(tr("error", e=e)))
             finally:
                 self.root.after(0, lambda: self.prepare_btn.configure(state="normal"))
         threading.Thread(target=work, daemon=True).start()
@@ -302,9 +349,14 @@ def _dpi_aware() -> None:
     except (AttributeError, OSError):
         pass
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LATTIMEX.Local")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LATTIMEX.ComercialPlanner")
     except (AttributeError, OSError):
         pass
+
+
+def _overlap(a, b) -> bool:
+    """¿Se cruzan dos rectángulos (sur, oeste, norte, este)?"""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def _slug(name: str) -> str:
@@ -319,7 +371,7 @@ def main() -> None:
             import tkinter.messagebox as mb
             import tkinter as tk
             root = tk.Tk(); root.withdraw()
-            mb.showinfo("LATTIMEX", tr("already")); root.destroy()
+            mb.showinfo("Comercial Planner", tr("already")); root.destroy()
         except Exception:                           # noqa: BLE001
             pass
         webbrowser.open(PLANNER_URL)

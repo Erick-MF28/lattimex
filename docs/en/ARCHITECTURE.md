@@ -1,29 +1,31 @@
 # Architecture
 
-Version 1.3.0 uses engine `lattimex-engine-1.9.0`, with SENDA5 (`native/senda5_core.cpp`),
-local search, route elimination and the corrected clock. [Current results and limits](SENDA5.md).
+Version 2.0.11 uses engine `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) without delivery
+windows, SENDA-TW (`native/senda_tw_core.cpp`) with windows, and P3L with H4 as fallback for 3D loading.
+[SENDA5 results](SENDA5.md) · [SENDA-TW guide](../../paper/senda_tw_guide_en.pdf).
 
 *[Versión en español](../ARCHITECTURE.md)*
 
-LATTIMEX separates the **interface** (the Planner, served by lattimex.com) from **computation and
-data** (this repository, running on the user's computer). The lattimex.com server only delivers
-static files; it never receives addresses, orders, vehicles or results.
+Since version 2.0 the Planner (`lattimex/planner_v2/`), computation and data live on the user's computer:
+the local server delivers the interface, requires a session and stores everything in SQLite. No LATTIMEX
+server receives addresses, orders, vehicles or results.
 
 ```text
 Browser                                     User's computer (127.0.0.1)
 ───────                                     ───────────────────────────
-lattimex.com/planner  (HTML/JS/CSS)         python -m lattimex serve  → lattimex/server.py
-   │  CSP: connect-src 127.0.0.1 / localhost          │
+Planner (lattimex/planner_v2)               python -m lattimex serve  → lattimex/server.py
+   │  same origin: http://127.0.0.1:<port>            ├── acceso.py   accounts, roles and sessions
+   │                                                  ├── registro.py document numbers, documents, audit log
    │                                                  ├── store.py    SQLite: fleet, drivers, shipments,
-   └──── fetch + session token ──────────────────────►│               instances and runs
+   └──── fetch + user session ───────────────────────►│               instances and runs
                                                       ├── network.py  road network: snap deliveries,
                                                       │               shortest-path matrix, geometries
                                                       └── Engine      worker thread (one at a time)
                                                             │
                                                             ├── map_preparation.py  road matrix of the job
                                                             └── engine_runtime.solve()
-                                                                  ├── SENDA5 routing (native/senda5_core.cpp; 1.0.0 SENDA on short routes)
-                                                                  ├── P3L 3D packing (native/p3l.cpp) + strict checker
+                                                                  ├── SENDA5 routing (native/senda5_core.cpp) or SENDA-TW with windows (engine/ventanas.py)
+                                                                  ├── P3L 3D packing (native/p3l.cpp), H4 fallback (native/h4.cpp) + strict checker
                                                                   ├── R3L (fleet_mode=up_to only, small instances)
                                                                   ├── fixed-fleet mediation
                                                                   ├── unloading plan by door

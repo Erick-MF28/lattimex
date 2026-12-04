@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68.00 90.00" role="img"><title>LATTIMEX</title><!-- versión inversa del símbolo, para fondo Noche (trazo igual al del logo horizontal inverso) -->
+  <g transform="translate(-14 -6)"><path d="M48 90 L24 58 A30 30 0 1 1 72 58 Z" fill="none" stroke="#E8EDF7" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M48.00 23.00 L63.16 31.75 L48.00 40.50 L32.84 31.75 Z" fill="#7AA2FF"/>
+    <path d="M48.00 23.00 L63.16 31.75 M63.16 31.75 L63.16 49.25 M63.16 49.25 L48.00 58.00 M48.00 58.00 L32.84 49.25 M32.84 49.25 L32.84 31.75 M32.84 31.75 L48.00 23.00 M48.00 40.50 L32.84 31.75 M48.00 40.50 L63.16 31.75 M48.00 40.50 L48.00 58.00" fill="none" stroke="#E8EDF7" stroke-width="3.6" stroke-linecap="round"/>
+    <circle cx="32.84" cy="31.75" r="4" fill="#E8EDF7"/>
+    <circle cx="32.84" cy="49.25" r="4" fill="#E8EDF7"/>
+    <circle cx="48.00" cy="58.00" r="4" fill="#E8EDF7"/>
+    <circle cx="63.16" cy="49.25" r="4" fill="#E8EDF7"/>
+    <circle cx="48.00" cy="23.00" r="4" fill="#E8EDF7"/>
+    <circle cx="48.00" cy="40.50" r="4" fill="#E8EDF7"/>
+    <circle cx="63.16" cy="31.75" r="6.4" fill="#0A1222"/>
+    <circle cx="63.16" cy="31.75" r="4.8" fill="#FBBF4A"/></g>
+</svg>

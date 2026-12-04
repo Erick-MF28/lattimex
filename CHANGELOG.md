@@ -1,5 +1,37 @@
 # Cambios
 
+## 2.0.11 — 4 de diciembre de 2026
+
+**El Planner ejecutable llega al repositorio, con licencia MIT.** Hasta la 1.3.0 este repositorio tenía el
+motor y la investigación, y el Planner vivía sólo en lattimex.com. Desde esta versión incluye
+**Comercial Planner**, una aplicación completa que se instala en Windows (o se ejecuta desde el código en
+cualquier sistema) y se usa desde el navegador, con el motor `lattimex-engine-2.0.0`.
+
+- **Planner** (`lattimex/planner_v2/`): operaciones y guías con varios paquetes, CSV con validación por fila,
+  ventanas de entrega, optimización con unidades, hora de salida y operarios elegidos, rutas sobre el mapa
+  vial, guías no entregables con su motivo, acomodo 3D paso a paso, hojas de carga y descarga con folio,
+  panel del día, flota con modelos 3D (GLB), combustible, jornada e historial.
+- **Cuentas y registro:** inicio de sesión obligatorio (scrypt, bloqueo tras 5 intentos), roles de
+  implementador, administración, planeación, despacho y consulta; folios `CLASE-DDMMAA-NNNNN`, documentos
+  inmutables y bitácora con cadena de huellas; edición concurrente con control de revisión.
+- **SENDA-TW** (`native/senda_tw_core.cpp`, `lattimex/engine/ventanas.py`): ruteo con ventanas de tiempo
+  duras. Se usa cuando alguna guía trae ventana; sin ventanas sigue SENDA5. Nunca entrega fuera de ventana:
+  lo que no cabe se informa con su motivo y la sugerencia de agregar una unidad o dejarlo para la
+  siguiente operación. Resultados en la guía nueva, [paper/guia_senda_tw.pdf](paper/guia_senda_tw.pdf).
+- **H4** (`native/h4.cpp`): segundo empacador 3D cuando P3L no coloca todo, con tope de 6 s por optimización.
+- **Acomodo bajo** para paquetes no apilables: si el acomodo se rechaza por algo encima de un paquete no
+  apilable, se repite reservando su columna, y la carga queda baja y fácil de descargar por la puerta.
+- **Herramienta de configuración** (`herramientas/implementador.py`, también como `implementador.exe`):
+  cuentas, plaza de folios, CEDIS, mapa, correo, modo red, catálogo e imágenes.
+  [Guía de implementación](docs/GUIA_IMPLEMENTACION.md).
+- **Comando nuevo** `python -m lattimex vrptw instancia.txt --time 10` para instancias de Solomon y
+  Gehring-Homberger, con verificación independiente de las rutas.
+- **Instalador de Windows** `ComercialPlanner-2.0.11-setup.exe` (`packaging/windows/build_comercial.ps1`);
+  reemplaza al instalador anterior de la ventana de inicio.
+- **Compatibilidad:** el servidor local ahora sirve el Planner en su propia dirección y todas las rutas de
+  la API piden una sesión de usuario. La interfaz web de lattimex.com/planner no tiene inicio de sesión, así
+  que no está adaptada a esta versión; para ella siga usando la 1.3.0. Los contratos `pen3q.*` se conservan.
+
 ## 1.3.0 — 17 de noviembre de 2026
 
 **SENDA5 con reloj corregido**, motor `lattimex-engine-1.9.0`. Integra la última variante medida

@@ -1,0 +1,4 @@
+<model-viewer> 3.5.0 de Google (Apache-2.0, LICENSE-model-viewer.txt), versión UMD minificada tal cual se publica en npm
+(@google/model-viewer/dist/model-viewer-umd.min.js). Incluye three.js 0.163 (MIT, © 2010-2024 three.js authors).
+Visor de los modelos 3D de las unidades (GLB) en Flota. Funciona sin internet: los modelos no deben usar compresión
+Draco, Meshopt ni texturas KTX2, porque sus decodificadores se descargarían de internet (ver docs/ESPECIFICACION_MODELO_3D.md).

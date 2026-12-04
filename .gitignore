@@ -23,3 +23,6 @@ paper/**/*.log
 # Construcción de la app de Windows
 .venv-build/
 build/
+
+# Licencia generada para el asistente de instalación
+packaging/windows/LICENCIA.txt

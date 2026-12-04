@@ -1,0 +1,52 @@
+/* LATTIMEX Planner · tokens con la identidad v3 (PLAN DE NEGOCIOS/Identidad_LATTIMEX/v3).
+   Presentación plana: sin sombras ni degradados, esquinas rectas y una franja de acento ámbar. */
+@font-face{font-family:"Manrope";src:url("fuentes/Manrope-wght.ttf") format("truetype");font-weight:200 800;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("fuentes/JetBrainsMono-latin.woff2") format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"Black Ops One";src:url("fuentes/BlackOpsOne-Regular.ttf") format("truetype");font-display:swap}
+:root{
+  color-scheme:light;
+  /* paleta de marca */
+  --tinta:#0D1628; --azul:#2747D9; --ambar:#F59E0B; --ambar-texto:#B45309; --noche:#0A1222;
+  --arena:#F6F5F1; --verde:#0F9F7A; --pizarra:#4A5468;
+  /* escalas tonales (Material 3 HCT, manual v3) */
+  --azul-10:#00105A; --azul-30:#0030C7; --azul-40:#2F4DDF; --azul-80:#BAC3FF; --azul-90:#DEE0FF; --azul-95:#F0EFFF;
+  --ambar-30:#653E00; --ambar-40:#855300; --ambar-80:#FFB95F; --ambar-90:#FFDDB8; --ambar-95:#FFEEDE;
+  --tinta-30:#3E475B; --tinta-40:#565E73; --tinta-80:#BEC6DF; --tinta-90:#DAE2FC; --tinta-95:#EDF0FF;
+  --verde-30:#00513C; --verde-40:#006C51; --verde-90:#81F8CD; --verde-95:#BBFFE2;
+  --rojo:#B63A27; --rojo-95:#FCEDEA;   /* sólo errores: la marca no tiene rojo */
+
+  /* papeles semánticos */
+  /* modo día con grises más firmes (autor, 23-nov): menos blanco y más contraste entre fondo, tarjetas y líneas */
+  --bg:#E8E6DF; --surface:#FBFAF7; --surface-2:#E2DFD7; --line:#D3D0C6; --line-2:#B9B5AA;
+  --text:var(--tinta); --text-2:#3E475B; --text-3:#4D5567;
+  --accent:var(--azul); --accent-soft:#E1E5FF; --accent-text:var(--azul-30); --on-accent:#FFFFFF;
+  --ok:var(--verde-40); --ok-soft:var(--verde-95); --warn:var(--ambar-texto); --warn-soft:var(--ambar-95); --bad:var(--rojo); --bad-soft:var(--rojo-95);
+  --demo-bg:var(--ambar-95); --demo-text:var(--ambar-30);
+  --head-bg:var(--noche); --head-text:#E8EDF7; --head-dim:#9BA7C0; --head-line:#24324F;
+
+  /* rutas: derivadas de la paleta de marca, con texto AA calculado */
+  --route-1:#2747D9; --ri-1:#FFFFFF;  --route-2:#F59E0B; --ri-2:#0D1628;  --route-3:#0F9F7A; --ri-3:#0D1628;
+  --route-4:#565E73; --ri-4:#FFFFFF;  --route-5:#7AA2FF; --ri-5:#0D1628;  --route-6:#855300; --ri-6:#FFFFFF;
+  --route-7:#00513C; --ri-7:#FFFFFF;  --route-8:#FFB95F; --ri-8:#0D1628;  --route-9:#0030C7; --ri-9:#FFFFFF; --route-10:#BEC6DF; --ri-10:#0D1628;
+
+  --font-sans:"Manrope","Segoe UI",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  --font-id:"Black Ops One","JetBrains Mono",monospace;   /* sólo identificadores de carga: R-01, VAN-01 */
+  --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:28px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --radius:0; --row-h:38px;
+  /* armazón y paneles redondeados (ajuste del autor, 23-nov) */
+  --rail:88px; --rail-open:248px; --gap-shell:12px; --pill:44px; --r-shell:20px; --r-card:14px;
+  --app-bg:#D9D6CD; --ambar-claro:#FBBF4A;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --app-bg:#060C18;
+  --bg:#0A1222; --surface:#101B31; --surface-2:#16233E; --line:#24324F; --line-2:#31426A;
+  --text:#E8EDF7; --text-2:#B8C2D6; --text-3:#9BA7C0;
+  --accent:#7AA2FF; --accent-soft:#16224A; --accent-text:#BAC3FF; --on-accent:#0A1222;
+  --ok:#63DBB2; --ok-soft:#0F2F27; --warn:#FBBF4A; --warn-soft:#33260C; --bad:#F28B78; --bad-soft:#3A1712;
+  --demo-bg:#33260C; --demo-text:#FBBF4A;
+  --route-1:#7AA2FF; --ri-1:#0A1222; --route-4:#BEC6DF; --ri-4:#0A1222; --route-6:#FFB95F; --ri-6:#0A1222;
+  --route-7:#63DBB2; --ri-7:#0A1222; --route-9:#BAC3FF; --ri-9:#0A1222;
+}

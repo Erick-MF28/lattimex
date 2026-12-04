@@ -1,0 +1,479 @@
+% =========================================================================
+% SENDA-TW — guía educativa 4 (repositorio LATTIMEX)
+% SPDX-License-Identifier: CC-BY-4.0
+% Compilación: pdflatex guia_senda_tw && bibtex guia_senda_tw && pdflatex guia_senda_tw && pdflatex guia_senda_tw
+% Cifras por tamaño en datos_tw/homberger_10s_por_tamano.csv (generado desde las corridas del contrato).
+% Edición pública, versión 2.0.11 del repositorio (motor lattimex-engine-2.0.0).
+% =========================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=OliveGreen,urlcolor=MidnightBlue]{hyperref}
+
+\floatname{algorithm}{Algoritmo}
+\algrenewcommand\algorithmicrequire{\textbf{Entrada:}}
+\algrenewcommand\algorithmicensure{\textbf{Salida:}}
+\algrenewcommand\algorithmicwhile{\textbf{mientras}}
+\algrenewcommand\algorithmicdo{\textbf{hacer}}
+\algrenewcommand\algorithmicif{\textbf{si}}
+\algrenewcommand\algorithmicthen{\textbf{entonces}}
+\algrenewcommand\algorithmicelse{\textbf{si no}}
+\algrenewcommand\algorithmicfor{\textbf{para}}
+\algrenewcommand\algorithmicend{\textbf{fin}}
+\algrenewcommand\algorithmicreturn{\textbf{devolver}}
+\algrenewtext{EndWhile}{\textbf{fin mientras}}
+\algrenewtext{EndIf}{\textbf{fin si}}
+\algrenewtext{EndFor}{\textbf{fin para}}
+
+% --- Cajas didácticas (las mismas de las guías anteriores) ----------------
+\definecolor{sendaink}{RGB}{19,34,31}
+\definecolor{sendared}{RGB}{210,75,50}
+\definecolor{sendagreen}{RGB}{11,131,96}
+\newtcolorbox{ideaclave}[1][]{enhanced,breakable,colback=sendagreen!6,colframe=sendagreen!70!black,
+  fonttitle=\bfseries,title={Idea clave#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{ejemplo}[1][]{enhanced,breakable,colback=MidnightBlue!4,colframe=MidnightBlue!70,
+  fonttitle=\bfseries,title={Ejemplo resuelto#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{leccion}[1][]{enhanced,breakable,colback=sendared!6,colframe=sendared!85!black,
+  fonttitle=\bfseries,title={Lección metodológica#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{reproducir}[1][]{enhanced,breakable,colback=gray!6,colframe=gray!60!black,
+  fonttitle=\bfseries,title={Para reproducir#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+
+\newcommand{\stw}{SENDA-TW}
+\newcommand{\pp}{\,pp}
+\newcommand{\tsl}[1]{\texttt{\small #1}}
+
+\title{\textbf{SENDA-TW: rutas con ventanas de tiempo en diez segundos}\\[0.4em]
+\large Cuarta guía educativa del motor LATTIMEX:\\ cómo se llevó SENDA5 a las ventanas de entrega,
+el error que casi lo esconde\\ y cómo se midió contra HGS-VRPTW, PyVRP y OR-Tools}
+\author{Erick Martínez\\
+\small LATTIMEX · investigación independiente · Querétaro, México\\
+\small \texttt{contacto@lattimex.com} · \texttt{https://lattimex.com}}
+\date{Diciembre de 2026 · versión 2.0.11}
+
+\hypersetup{
+  pdftitle={SENDA-TW: rutas con ventanas de tiempo en diez segundos. Guía educativa 4 del motor LATTIMEX},
+  pdfauthor={Erick Martínez (LATTIMEX)},
+  pdfsubject={Ruteo de vehículos con ventanas de tiempo (VRPTW) con presupuestos de tiempo cortos},
+  pdfkeywords={VRPTW, ventanas de tiempo, destruir y reconstruir, recocido simulado, Solomon, Gehring-Homberger, evaluación reproducible}
+}
+
+\makeatletter
+\def\ps@licenciaguia{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\vtop{\offinterlineskip%
+    \hbox to\textwidth{\hfil\thepage\hfil}%
+    \vskip5pt
+    \hbox to\textwidth{\hfil\scriptsize\textcopyright{} 2026 Erick Martínez (LATTIMEX).
+      CC BY 4.0: \url{https://creativecommons.org/licenses/by/4.0/}\hfil}}}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+
+\begin{document}
+\maketitle
+\thispagestyle{licenciaguia}
+
+\begin{abstract}
+\noindent\textbf{En pocas palabras.} Un cliente que sólo recibe de 9 a 12 cambia el problema: ya no
+basta con que la carga quepa, la ruta también tiene que llegar a tiempo. Esta guía presenta
+\stw, el núcleo con ventanas de tiempo del motor LATTIMEX, que el Planner usa en cuanto una guía trae
+horario de entrega.
+
+\smallskip
+\noindent \stw{} conserva el bucle de SENDA5 ---quitar cadenas de clientes vecinos, reinsertarlas con una
+regla voraz y aceptar con recocido simulado--- y agrega tres piezas: una revisión de horario en tiempo
+constante por inserción, una búsqueda local alrededor de lo reinsertado y una lista de vecinos que mezcla
+cercanía y compatibilidad de horario. En el camino apareció un error de restauración que congelaba la
+búsqueda; corregirlo valió más que cualquier idea nueva.
+
+\smallskip
+\noindent Con un contrato congelado antes de correr, en 60 instancias de Gehring y Homberger (200 a
+1\,000 clientes), cinco semillas y 10\,s de pared, \stw{} queda a \textbf{0.94\,\%} de la mejor solución
+conocida, frente a 3.24\,\% de PyVRP, 4.58\,\% de HGS-VRPTW y 71\,\% de OR-Tools. La ventaja frente a HGS
+crece con el tamaño; con 200 clientes HGS sigue por delante por unas tres décimas de punto.
+\end{abstract}
+
+\noindent\textbf{Palabras clave:} ruteo de vehículos; ventanas de tiempo; VRPTW; destruir y reconstruir;
+recocido simulado; presupuestos de tiempo cortos; evaluación reproducible; docencia en optimización.
+
+\tableofcontents
+\newpage
+
+% =========================================================================
+\section*{Cómo leer este documento}
+\addcontentsline{toc}{section}{Cómo leer este documento}
+
+Esta guía continúa a las tres anteriores de la carpeta \tsl{paper/} (\tsl{guia\_senda.pdf},
+\tsl{guia\_senda2.pdf} y \tsl{guia\_senda3.pdf}) y no las reemplaza. Supone conocido el bucle de destruir y reconstruir en sitio
+de SENDA3 y SENDA5; aquí sólo se trata lo que cambia con las ventanas de tiempo.
+
+\begin{itemize}[leftmargin=1.5em]
+\item La Sección~\ref{sec:problema} define el problema y las reglas de medición.
+\item La Sección~\ref{sec:nucleo} describe \stw{} pieza por pieza.
+\item La Sección~\ref{sec:error} cuenta el error de restauración y lo que enseñó.
+\item La Sección~\ref{sec:nofunciono} resume las ideas que no funcionaron.
+\item Las Secciones~\ref{sec:medicion} y~\ref{sec:limites} presentan la medición y sus límites.
+\item La Sección~\ref{sec:planner} explica cómo lo usa el Planner, y la~\ref{sec:pruebalo}, cómo probarlo.
+\end{itemize}
+
+\paragraph{El régimen de este documento.} Igual que en las guías anteriores, \stw{} se diseñó para un
+planificador que responde mientras el usuario espera. Todas las mediciones usan presupuestos de pared de
+2 a 30 segundos, un hilo y una sola máquina. Las cifras publicadas por otros solucionadores suelen usar
+minutos u horas; esta guía no afirma nada sobre ese régimen.
+
+% =========================================================================
+\section{El problema}
+\label{sec:problema}
+
+En el problema de ruteo con ventanas de tiempo (VRPTW) cada cliente $i$ tiene una demanda $q_i$, un
+tiempo de servicio $s_i$ y una ventana $[e_i,\,l_i]$. Una flota de a lo sumo $K$ vehículos iguales, de
+capacidad $Q$, sale de un depósito con su propia ventana $[e_0,\,l_0]$. Se usan las reglas del 12.º
+reto de implementación de DIMACS~\cite{dimacs2021}:
+
+\begin{itemize}[leftmargin=1.5em]
+\item el vehículo puede llegar antes y esperar, pero debe \emph{iniciar} el servicio dentro de la ventana,
+incluidos sus extremos;
+\item cada ruta vuelve al depósito antes de $l_0$ y respeta la capacidad;
+\item el costo y el tiempo de viaje de cada arco son la distancia euclidiana truncada a una décima;
+\item se minimiza la distancia total y el número de vehículos se informa aparte.
+\end{itemize}
+
+Los bancos clásicos son las 56 instancias de Solomon~\cite{solomon1987} (100 clientes) y las 300 de
+Gehring y Homberger~\cite{gehring1999} (200 a 1\,000 clientes). Ambos tienen seis clases: C (clientes
+agrupados), R (al azar) y RC (mezcla), y en cada una el tipo 1 (ventanas estrechas, rutas cortas) y el
+tipo 2 (ventanas amplias, rutas largas).
+
+\begin{ideaclave}
+Con ventanas estrechas, la mayoría de las posiciones donde un cliente ``cabría'' por capacidad son
+imposibles por horario. En el primer prototipo, el 94\,\% de las posiciones que pasaban el filtro de
+capacidad se descartaban por horario. Revisar el horario rápido es la primera condición para que la
+búsqueda haga suficientes iteraciones en 10\,s.
+\end{ideaclave}
+
+% =========================================================================
+\section{\stw{} pieza por pieza}
+\label{sec:nucleo}
+
+\subsection{Construcción inicial}
+
+Los clientes se ordenan por cierre de ventana ($l_i$) y cada uno se inserta en la posición factible que
+menos distancia agrega. Se abre una ruta nueva si todavía hay vehículos y si ir y volver sólo por ese
+cliente cuesta menos que la mejor inserción. Lo que no cabe en ninguna parte queda pendiente.
+
+\subsection{Revisión de horario en tiempo constante}
+
+Para cada cliente $v$ en ruta se guardan dos números~\cite{savelsbergh1992}: $\mathit{est}_v$, el
+inicio de servicio más temprano posible (calculado hacia adelante desde el depósito), y
+$\mathit{lst}_v$, el inicio más tardío que todavía deja factible el resto de la ruta (calculado hacia
+atrás desde el cierre del depósito). Insertar $v$ entre $a$ y $b$ es factible si
+\[
+\mathit{inicio}_v = \max\bigl(e_v,\ \mathit{est}_a + s_a + d_{av}\bigr) \le l_v
+\quad\text{y}\quad
+\mathit{inicio}_v + s_v + d_{vb} \le \mathit{lst}_b .
+\]
+Dos comparaciones bastan, sin recorrer la ruta. Sólo cuando un cambio se acepta se recalculan
+$\mathit{est}$ y $\mathit{lst}$ de las rutas tocadas, en tiempo proporcional a su largo.
+
+\begin{ejemplo}[: ¿cabe un cliente entre dos paradas?]
+Una ruta visita $a$ y luego $b$. El servicio en $a$ empieza a las 9:40 ($\mathit{est}_a$) y dura 10\,min;
+de $a$ a $v$ hay 15\,min y de $v$ a $b$, 10\,min. El cliente $v$ abre de 10:00 a 12:00 y su servicio dura
+10\,min. El último inicio que tolera $b$ sin romper el resto de la ruta es 10:30 ($\mathit{lst}_b$).
+
+Se llega a $v$ a las 10:05, dentro de la ventana, así que $\mathit{inicio}_v = 10{:}05$. Se termina a las
+10:15 y se llega a $b$ a las 10:25, antes de 10:30. La inserción es factible. Si $\mathit{lst}_b$ fuera
+10:20, no lo sería, aunque $v$ estuviera dentro de su propia ventana.
+\end{ejemplo}
+
+\subsection{El bucle}
+
+El bucle es el de SENDA5 con capacidad y horario como restricciones duras: nada se acepta si no es
+factible, y no hay penalizaciones.
+
+\begin{algorithm}[H]
+\caption{Una iteración de \stw}
+\begin{algorithmic}[1]
+\Require solución factible $S$, temperatura $T$
+\State elegir un cliente semilla al azar
+\State \textbf{destruir:} quitar cadenas cortas de clientes consecutivos en las rutas de sus vecinos
+\State \textbf{reconstruir:} reinsertar cada cliente quitado en su mejor posición factible (con parpadeo:
+  a veces se salta la mejor)
+\If{cada tercera iteración}
+  \State \textbf{H7:} búsqueda local alrededor de lo reinsertado; cada movimiento se evalúa primero por
+  distancia y sólo si mejora se revisa el horario
+\EndIf
+\If{algún cliente no cupo}
+  \State restaurar $S$
+\ElsIf{recocido acepta con temperatura $T$}
+  \State conservar la nueva solución
+\Else
+  \State restaurar $S$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Vecinos con horario: la diferencia entre TW1 y TW2}
+
+La destrucción elige las cadenas en las rutas de los 15 vecinos de la semilla. En \textbf{\stw1} los
+vecinos son los 15 clientes más cercanos. Pero dos clientes vecinos en el plano pueden ser incompatibles
+en el tiempo: uno cierra a las 9 y el otro abre a las 15. En \textbf{\stw2} se conservan los 10 más
+cercanos y se eligen 5 más por compatibilidad de horario: se prefiere una conexión que permita llegar
+antes del cierre del siguiente cliente y se ordena por cinco veces la distancia más la espera mínima
+inevitable. El motor del Planner usa \stw2.
+
+% =========================================================================
+\section{Un error que enseña: la restauración}
+\label{sec:error}
+
+Cuando una iteración se rechaza, el núcleo devuelve las rutas tocadas a como estaban. Las primeras
+versiones lo hacían ruta por ruta: limpiaban el índice de una ruta y la restauraban, luego la siguiente.
+Si la iteración había movido un cliente de la ruta $A$ a la ruta $B$ y se restauraba $A$ antes que $B$,
+al limpiar $B$ el cliente quedaba sin ruta en el índice. Las soluciones seguían siendo factibles, pero ese
+cliente ya no podía destruirse ni servir de vecino.
+
+Con ventanas estrechas se rechazan muchas iteraciones, así que los ``huérfanos'' se acumulaban hasta
+abarcar casi todos los clientes y la búsqueda se congelaba: en las clases R1 y RC1, el 98\,\% de las
+iteraciones reconstruían exactamente la misma solución. La corrección es limpiar primero todas las rutas
+tocadas y después restaurarlas.
+
+\begin{table}[H]
+\centering
+\caption{Efecto de corregir la restauración en las 56 instancias de Solomon (10\,s, tres semillas).
+Exploratorio de desarrollo; PyVRP medido en la misma sesión.}
+\label{tab:restore}
+\begin{tabular}{lrrr}
+\toprule
+ & Con el error & Corregido & PyVRP 0.14.1 \\
+\midrule
+Brecha media & 1.416\,\% & \textbf{0.068\,\%} & 0.284\,\% \\
+Clientes sin ruta al final (R1) & 98.5 & 0 & --- \\
+Iteraciones idénticas (R1) & 98.7\,\% & 33.7\,\% & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{leccion}
+Varias ideas que parecían ayudar ---como eliminar rutas--- funcionaban porque reconstruían el índice
+completo y deshacían el error sin querer. Al corregirlo, esas ganancias desaparecieron y una conclusión
+publicada en la bitácora (``\stw{} pierde en tipo 1 porque usa más vehículos'') se retractó. Antes de
+explicar un resultado con el algoritmo, conviene comprobar que el programa hace lo que se cree:
+contar clientes sin ruta e iteraciones que no cambian nada costó una línea y lo reveló todo.
+\end{leccion}
+
+El mismo patrón estaba en la restauración del núcleo CVRP de SENDA5. Las cifras de SENDA5 publicadas en
+la versión 1.3.0 se midieron con él; su efecto en CVRP queda pendiente de una medición propia.
+
+% =========================================================================
+\section{Lo que no funcionó}
+\label{sec:nofunciono}
+
+Cada idea se probó contra un control en las mismas semillas y con un umbral fijado antes de correr. Estas
+no lo cumplieron:
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Eliminar rutas} (la máquina de estados de SENDA5). Sobre el núcleo corregido quitó
+vehículos (8.60 a 8.49 de media) a costa de distancia: 0.19\pp{} peor en Solomon, sin una sola
+instancia mejor. Queda apagada.
+\item \textbf{Reparar entre tres rutas} en lugar de dos: 0.02\pp{} peor en las cuatro instancias
+decisivas.
+\item \textbf{Ofrecer un vehículo vacío} a la reparación: no concluyente; la media la movió una sola
+instancia.
+\item \textbf{Permitir tardanza penalizada} en puentes de dos movimientos: 0.31\pp{} de mejora, por
+debajo del umbral de 1\pp.
+\end{itemize}
+
+\begin{ideaclave}
+Publicar lo que no funcionó evita que otros repitan el experimento y deja claro que el resultado final
+no salió de probar ideas hasta que alguna ganara por azar.
+\end{ideaclave}
+
+% =========================================================================
+\section{La medición}
+\label{sec:medicion}
+
+\subsection{Diseño}
+
+El contrato se congeló antes de correr, con huellas SHA-256 del manifiesto, los datos, los adaptadores,
+el analizador y los binarios.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Instancias:} 60 de Gehring y Homberger, dos por cada combinación de seis clases y cinco
+tamaños, muestreadas con semilla fija de las instancias de reserva, distintas de las usadas en
+desarrollo y en la medición anterior contra PyVRP.
+\item \textbf{Repeticiones:} cinco semillas por instancia; 2\,100 corridas en total.
+\item \textbf{Brazos:} \stw1 (control), \stw2, HGS-VRPTW~\cite{kool2022hgstw}, PyVRP
+0.14.1~\cite{wouda2024pyvrp}, OR-Tools 9.15~\cite{ortools} (primera solución por arco más barato y
+búsqueda local guiada), VROOM~\cite{vroom} (exploración 5) y jsprit 2.0.0~\cite{jsprit}. Todos con un
+hilo y ejecutados intercalados al azar en la misma sesión.
+\item \textbf{Reloj:} 10.000\,s de pared desde que el supervisor envía la instancia hasta que recibe las
+rutas, incluidas lectura, matriz, construcción y entrega. Una respuesta fuera de plazo cuenta como no
+entregada.
+\item \textbf{Verificación:} cada solución recibida se revisa con un verificador independiente
+(cobertura, capacidad, flota, inicio de servicio y regreso) y su costo se recalcula.
+\item \textbf{Inferencia:} remuestreo de instancias completas dentro de cada tamaño (10\,000 réplicas),
+IC de 97.5\,\% para los dos contrastes principales (corrección de Bonferroni) y de 95\,\% para los
+descriptivos.
+\end{itemize}
+
+\subsection{Resultados}
+
+\begin{table}[H]
+\centering
+\caption{Brecha media contra la mejor solución conocida, por tamaño, a 10\,s. Cada instancia promedia
+sus semillas con solución; entre paréntesis, instancias con al menos una solución si faltan.}
+\label{tab:homberger}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Solucionador & 200 & 400 & 600 & 800 & 1\,000 & Las 60 & Corridas \\
+\midrule
+\textbf{\stw2} & \textbf{0.38} & \textbf{0.69} & \textbf{1.09} & \textbf{1.14} & \textbf{1.38} & \textbf{0.94} & 300/300 \\
+\stw1 & 0.50 & 0.71 & 1.12 & 1.20 & 1.64 & 1.03 & 300/300 \\
+PyVRP & 0.58 & 1.78 & 3.07 & 4.59 & 6.19 & 3.24 & 300/300 \\
+HGS-VRPTW & 0.21 & 1.74 & 4.14 & 6.63 & 10.17 & 4.58 & 296/300 \\
+OR-Tools & 9.06 & 35.6 (11) & 100.7 & 102.7 & 107.0 (11) & 71.0 & 261/300 \\
+VROOM & 9.31 & 9.64 (6) & --- & --- & --- & --- & 87/300 \\
+jsprit & 10.23 & 32.1 & 44.3 (8) & --- & --- & --- & 140/300 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\textwidth,height=6.2cm,xlabel={Clientes},ylabel={Brecha media (\%)},
+  xtick={200,400,600,800,1000},ymin=0,ymax=11,legend pos=north west,legend cell align=left,
+  grid=major,grid style={gray!20}]
+\addplot[very thick,color=MidnightBlue,mark=*] coordinates {(200,0.382)(400,0.692)(600,1.09)(800,1.14)(1000,1.38)};
+\addlegendentry{\stw2}
+\addplot[thick,color=OliveGreen,mark=square*] coordinates {(200,0.58)(400,1.78)(600,3.07)(800,4.59)(1000,6.19)};
+\addlegendentry{PyVRP}
+\addplot[thick,color=BrickRed,mark=triangle*] coordinates {(200,0.21)(400,1.74)(600,4.14)(800,6.63)(1000,10.17)};
+\addlegendentry{HGS-VRPTW}
+\end{axis}
+\end{tikzpicture}
+\caption{Brecha media a 10\,s por tamaño (Tabla~\ref{tab:homberger}). OR-Tools, VROOM y jsprit quedan
+fuera de escala.}
+\label{fig:tamano}
+\end{figure}
+
+\paragraph{Contrastes principales.} El contrato fijó dos preguntas. \emph{¿Supera \stw{} a HGS-VRPTW?}
+Con la configuración de control (\stw1), la diferencia de brecha fue de $-3.54$\pp{} (IC\,97.5\,\%
+$[-4.38,\,-2.74]$), y el saldo de victorias por instancia, $+0.53$ (IC $[0.38,\,0.67]$). \emph{¿Mejora
+\stw2 a \stw1?} Sí: $-0.10$\pp{} (IC $[-0.18,\,-0.02]$) con saldo $+0.21$ (IC $[0.06,\,0.35]$), y por eso
+\stw2 se adoptó en el motor.
+
+\paragraph{Contrastes descriptivos.} Frente a PyVRP, $-2.21$\pp{} (IC\,95\,\% $[-2.66,\,-1.77]$), saldo
+$+0.73$. En una medición confirmatoria anterior, con otras 60 instancias de reserva y tres semillas, el
+núcleo de control también superó a PyVRP a 10\,s ($1.17$ contra $3.50$\,\%), a 30\,s ($0.81$ contra
+$1.86$\,\%) y a 2\,s ($4.25$ contra $27.85$\,\%), en los cinco tamaños y en ambos tipos.
+
+\begin{leccion}
+OR-Tools aparece con brechas de 100\,\%: eso describe a este adaptador (primera solución por arco más
+barato y búsqueda local guiada) con 10\,s, no al potencial de la biblioteca. VROOM y jsprit no
+respetaron el plazo en la mayoría de las instancias grandes. Una comparación justa dice qué configuración
+de cada rival se midió y en qué régimen.
+\end{leccion}
+
+% =========================================================================
+\section{Dónde no gana y qué no se puede afirmar}
+\label{sec:limites}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Con 200 clientes HGS-VRPTW sigue por delante:} $+0.29$\pp{} en contra de \stw1 y saldo
+de $-0.53$.
+\item \textbf{Sólo 10 segundos.} Con presupuestos de minutos u horas, HGS-VRPTW y PyVRP siguen mejorando
+y las cifras publicadas por la literatura son mejores que las de esta tabla. Esta guía no afirma nada
+sobre ese régimen.
+\item \textbf{Un hardware:} una computadora portátil con procesador Intel Core de 8.ª generación y
+Windows, un procesador lógico por brazo. Los tiempos cambian con la máquina.
+\item \textbf{Flota homogénea y distancia euclidiana.} En el Planner, la flota es mixta y el tiempo se
+estima por distancia y velocidad promedio (Sección~\ref{sec:planner}); esos casos no están en el banco.
+\item \textbf{Solomon fue banco de desarrollo.} Las cifras de la Tabla~\ref{tab:restore} son
+exploratorias; las confirmatorias son las de Gehring y Homberger.
+\end{itemize}
+
+% =========================================================================
+\section{Cómo lo usa el Planner}
+\label{sec:planner}
+
+El Planner llama a \stw{} en cuanto una guía de la operación trae ventana de entrega
+(\tsl{lattimex/engine/ventanas.py}); sin ventanas usa SENDA5.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Tiempo de viaje:} el mapa vial sólo guarda distancias, así que el tiempo es distancia entre
+velocidad promedio de la jornada (25\,km/h por omisión). Es una estimación sin tráfico.
+\item \textbf{Jornada:} cada unidad tiene su hora de salida y todas deben volver antes del cierre.
+\item \textbf{Flota mixta:} el núcleo maneja una sola capacidad. Se rutea con la mayor, las rutas más
+cargadas van a las unidades más grandes y lo que no cabe se reinserta.
+\item \textbf{Nunca fuera de ventana:} una guía que no se puede entregar a tiempo se informa con su motivo
+(ventana inalcanzable, fuera de jornada, sin unidad disponible, no cabe) y la sugerencia de agregar una
+unidad o dejarla para la siguiente operación.
+\item \textbf{Defensa:} si el núcleo devolviera una solución que no cubre a todos o incumple capacidad u
+horario, el motor la descarta y se queda con la construcción.
+\end{itemize}
+
+% =========================================================================
+\section{Conclusiones y trabajo futuro}
+\label{sec:conclusiones}
+
+Trasladar el bucle de SENDA5 a las ventanas de tiempo funcionó con tres piezas: revisar el horario en
+tiempo constante, buscar localmente alrededor de lo reinsertado y elegir vecinos compatibles en el tiempo.
+La mayor ganancia, sin embargo, vino de corregir un error de restauración. A 10\,s, en instancias de 400
+a 1\,000 clientes, \stw{} supera a los rivales libres medidos; con 200 clientes HGS-VRPTW sigue delante.
+
+Pendientes: medir el mismo error en el núcleo CVRP; cronometrar por separado la matriz, la construcción y
+la lista de vecinos en 1\,000 clientes, donde la construcción tarda 0.7\,s; y medir con tiempos reales de
+calle y con flota mixta.
+
+% =========================================================================
+\section{Pruébelo en su computadora}
+\label{sec:pruebalo}
+
+\begin{reproducir}[: una instancia de Solomon u Homberger]
+Descargue las instancias del repositorio del reto DIMACS (por ejemplo
+\url{https://github.com/laser-ufpb/VRPTWController}, carpeta \tsl{Instances}) y, desde la raíz de LATTIMEX:
+
+\smallskip
+\tsl{python -m pip install -r requirements.txt}\\
+\tsl{python -m lattimex build}\\
+\tsl{python -m lattimex vrptw C101.txt --time 10 --bks 827.3}\\
+\tsl{python -m lattimex vrptw C1\_2\_1.txt --time 10 --bks 2698.6 --sol C1\_2\_1.sol}
+
+\smallskip
+La salida informa vehículos, costo, tiempo de pared, la brecha si se da \tsl{--bks} y si las rutas
+pasaron el verificador independiente (\tsl{lattimex/vrptw.py}). Las búsquedas limitadas por tiempo
+pueden dar rutas distintas según la máquina y su carga.
+\end{reproducir}
+
+\begin{reproducir}[: en el Planner]
+Instale el Planner (\tsl{docs/GUIA\_IMPLEMENTACION.md}), cree una operación y, en las guías, ponga
+\tsl{ventana\_inicio} y \tsl{ventana\_fin} en formato HH:MM. Al optimizar, el detalle de cada ruta
+muestra la hora de llegada, inicio y fin de cada parada, y las guías no entregables con su motivo.
+\end{reproducir}
+
+Las brechas por tamaño y solucionador están en \tsl{paper/datos\_tw/homberger\_10s\_por\_tamano.csv}.
+
+\bibliographystyle{plain}
+\bibliography{referencias}
+
+\end{document}

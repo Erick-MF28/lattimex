@@ -25,6 +25,7 @@ from pathlib import Path
 
 import loading3d
 import p3l_packer
+import h4_packer
 from loading3d import ExtremePoint3D, LoadingOptions
 from contracts import options_for_variant
 from terminal_mediator import route_request, _items_by_customer
@@ -53,7 +54,7 @@ _CORE2 = os.environ.get("LATTIMEX_CORE5") or os.environ.get("LATTIMEX_CORE3") or
 LIB2_PATH = Path(_CORE2) if _CORE2 else None
 NUCLEO2 = "senda5" if os.environ.get("LATTIMEX_CORE5") else ("senda3" if os.environ.get("LATTIMEX_CORE3") else "senda2")
 CORE_SHA = hashlib.sha256((LIB2_PATH or LIB_PATH).read_bytes()).hexdigest()[:12]
-ENGINE_VERSION = "lattimex-engine-1.9.0"
+ENGINE_VERSION = "lattimex-engine-2.0.0"
 # Selección del núcleo: "auto" (predeterminado), "senda5", "senda3", "senda2" (sinónimos: el núcleo cargado) o "senda".
 # En "auto" se usa ese núcleo salvo con
 # menos de RUTAS_CORTAS entregas por unidad, donde SENDA 1.0 fue mejor (paper/guia_senda2.pdf, §2.4:
@@ -489,8 +490,10 @@ def _pack_route(source, route, index, items_idx, variant, cache, restarts=None,
         items = [{"id": it["id"], "dims": it["dimensionsCm"], "rank": rank[it["clientIndex"]], "fragile": it["fragile"]}
                  for it in meta.values()]
         seed = int(hashlib.sha256(repr(tuple(route)).encode()).hexdigest()[:8], 16)
-        report = _p3l_report(items, cargo, _con_lifo(var_actual) or var_actual, var_actual, meta, rank,
-                             P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh)
+        report = _acomodo_piso(items, cargo, var_actual, meta, rank, P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh)
+        if report is None:
+            report = _p3l_report(items, cargo, _con_lifo(var_actual) or var_actual, var_actual, meta, rank,
+                                 P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh)
     if report is None:
         report = _pack_route_ep(source, route, index, items_idx, var_actual, {}, restarts=restarts,
                                 deadline=deadline, perfil=perfil)
@@ -514,6 +517,36 @@ def _pack_route(source, route, index, items_idx, variant, cache, restarts=None,
     report["_esfuerzo"] = esfuerzo
     cache[key] = report
     return report
+
+
+PISO_FRACCION = 0.85        # 2.0.8: bases que se esperan por capa, como fracción del piso
+PISO_INTENTOS = 4           # techos que se prueban antes del acomodo normal (2.0.11: 4, antes 3)
+
+
+def _acomodo_piso(items, cargo, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh):
+    """Con ocupación baja (2.0.8), un acomodo que facilite la descarga: lo más bajo posible, usando todo el piso, y lo
+    que se entrega primero hacia la puerta. Es el mismo P3L (con orden de descarga) con el techo bajado: primero al
+    número de capas de la caja más alta que pide el volumen total (con PISO_FRACCION del piso por capa), luego
+    una capa más, hasta PISO_INTENTOS. Si ninguno coloca todo, None y sigue el acomodo normal. El acomodo cabe en la
+    caja real y se verifica igual que cualquier otro."""
+    L, W, H = (float(c) for c in cargo)
+    alto = max(float(it["dims"][2]) for it in items)
+    # 2.0.11: el primer techo sale del volumen (cajas bajas se apilan dentro de una capa de la más alta); antes, del
+    # área de las bases, que pedía una capa por cada base aunque las cajas bajas cupieran dos en una capa.
+    capas = max(1, math.ceil(total_v / (PISO_FRACCION * L * W * alto)))
+    var_orden = _con_lifo(var_actual) or var_actual
+    for k in range(capas, capas + PISO_INTENTOS):
+        techo = k * alto
+        if techo >= H - 1e-6 or total_v > PISO_FRACCION * L * W * techo:
+            if techo >= H - 1e-6:
+                return None
+            continue
+        rep = _p3l_report(items, [L, W, techo], var_orden, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh)
+        if rep is not None and _verificar(rep["placements"], cargo, var_actual) is None:
+            rep["packer"] += "-bajo"
+            rep["techo_cm"] = techo
+            return rep
+    return None
 
 
 P3L_MS_ORDEN = 500.0        # último intento con orden de descarga, sólo sobre las rutas finales
@@ -557,19 +590,60 @@ def _pulir_orden_rutas(sources, routes, reports, items_idx, variant):
     return mejoradas
 
 
+# H4 (Comercial Planner v2.0): segundo intento cuando P3L no coloca todo. Medido en rutas de 50–100 bultos puede
+# pasar de su presupuesto nominal (1.9 s con 98 cajas y 50 ms), así que cada optimización le da un tope total.
+H4_TOPE_S = float(os.environ.get("LATTIMEX_H4_TOPE_S", "6"))
+H4_MS = 50.0
+_H4_GASTO = [0.0]
+
+
+def reiniciar_h4() -> None:
+    """Pone en cero el tiempo gastado por H4 (al empezar cada optimización)."""
+    _H4_GASTO[0] = 0.0
+
+
 def _p3l_report(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh):
-    """Acomodo P3L en var_p3l, verificado en var_actual; None si no coloca todo o no verifica."""
+    """Acomodo P3L en var_p3l, verificado en var_actual; si P3L no coloca todo, H4 con las mismas cajas.
+    None si ninguno coloca todo o el acomodo no verifica.
+
+    P3L y H4 no conocen «no apilable». Si el acomodo pone algo encima de un paquete no apilable (2.0.11), se repite
+    con esos paquetes tan altos como la caja (se reserva la columna de encima) y luego se les devuelve su altura."""
+    rep, motivo = _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh)
+    if rep is not None or motivo != "encima-de-no-apilable":
+        return rep
+    techo = float(cargo[2])
+    altos = {it["id"]: float(it["dims"][2]) for it in items if not meta[it["id"]].get("stackable", True)
+             and float(it["dims"][2]) < techo}
+    if not altos:
+        return None
+    reservados = [dict(it, dims=[it["dims"][0], it["dims"][1], techo]) if it["id"] in altos else it for it in items]
+    return _p3l_report_una(reservados, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh,
+                           altos=altos)[0]
+
+
+def _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, altos=None):
+    """Un intento de _p3l_report: (reporte, None) o (None, motivo del rechazo). `altos`: altura real de los paquetes
+    que se pasaron con la altura de la caja."""
     ok, pl = p3l_packer.pack(items, cargo, var_p3l, time_ms=time_ms, seed=seed)
+    packer = "p3l" if var_p3l == var_actual else "p3l-con-orden"
+    if not ok and h4_packer.AVAILABLE and _H4_GASTO[0] < H4_TOPE_S:
+        t0 = time.perf_counter()
+        ok, pl = h4_packer.pack(items, cargo, var_p3l, time_ms=H4_MS, seed=seed)
+        _H4_GASTO[0] += time.perf_counter() - t0
+        packer = "h4" if var_p3l == var_actual else "h4-con-orden"
     if not ok:
-        return None
+        return None, "sin-colocar"
+    if altos:
+        pl = [dict(b, h=altos[b["id"]]) if b["id"] in altos else b for b in pl]
     placements = _colocaciones_motor(pl, meta, rank)
-    if _verificar(placements, cargo, var_actual) is not None:
-        return None
+    motivo = _verificar(placements, cargo, var_actual)
+    if motivo is not None:
+        return None, motivo
     return {"status": "heuristic-feasible", "certified": True, "totalVolumeCm3": total_v,
             "totalWeightKg": total_w, "physicalCapacityCm3": float(veh["capacity"]),
             "utilization": total_v / float(veh["capacity"]) if veh["capacity"] else 0.0,
             "placements": placements, "unplacedItems": [], "unplacedVolumeCm3": 0.0,
-            "conflicts": [], "packer": "p3l" if var_p3l == var_actual else "p3l-con-orden"}
+            "conflicts": [], "packer": packer + ("-reserva" if altos else "")}, None
 
 
 def _colocaciones_motor(pl, meta, rank):
@@ -591,7 +665,8 @@ def _colocaciones_motor(pl, meta, rank):
 def _verificar(placements, cargo, variant):
     """Motivo por el que el acomodo no cumple la variante, o None."""
     boxes = [{"x": p["x"], "y": p["y"], "z": p["z"], "l": p["lengthCm"], "w": p["widthCm"], "h": p["heightCm"],
-              "rank": p["deliveryRank"], "fragile": p.get("fragile", False)} for p in placements]
+              "rank": p["deliveryRank"], "fragile": p.get("fragile", False),
+              "stackable": p.get("stackable", True)} for p in placements]
     return p3l_packer.verify(boxes, cargo, variant)
 
 
@@ -856,7 +931,72 @@ def _resumen_acceso(accesos, puertas=None):
 
 
 def solve(req: dict) -> dict:
-    """Keep the legacy homogeneous path; fleet assignments stay in the worker."""
+    """Keep the legacy homogeneous path; fleet assignments stay in the worker.
+
+    Comercial Planner v2.0: si alguna guía trae ventana de entrega (req["time_windows"]), rutea con SENDA-TW
+    (ventanas.py); si no, SENDA5 como hasta ahora."""
+    reiniciar_h4()
+    import ventanas
+    if ventanas.aplica(req):
+        return ventanas.solve_tw(req, sys.modules[__name__])
+    result = _solve_sin_ventanas(req)
+    if not req.get("matrix_m"):
+        return result
+    return _ajustar_a_jornada(req, result, ventanas)
+
+
+def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
+    """Sin ventanas (2.0.8). SENDA5 sólo mira la capacidad; con la caja holgada puede dejar una ruta mucho más larga
+    que la jornada (118/1/1 con tres Estaquitas). Nunca quita guías ni agrega unidades:
+    1. si todas las rutas vuelven antes del fin de la jornada, queda la solución de SENDA5;
+    2. si no, SENDA-TW sin ventanas con el fin de la jornada como cierre; si así entran todas, queda esa;
+    3. si no, se busca (bisección) el menor tiempo extra con que todas entran con las unidades elegidas, es decir, la
+       ruta más larga termina lo antes posible, y se avisa qué rutas se pasan, por cuánto y con qué supuestos;
+    4. sin SENDA-TW compilado, queda SENDA5 con el mismo aviso."""
+    largas = ventanas.excede_jornada(req, result)
+    base = {"rutas_largas_senda5": largas, "entregas_senda5": [len(r["sequence"]) for r in result["routes"]]}
+    if not largas:
+        return result
+    me = sys.modules[__name__]
+    if ventanas._lib() is None:
+        aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
+        result.setdefault("advertencias", []).insert(0, aviso)
+        return result
+    faltan, _ = ventanas.solve_tw(req, me, solo_ruteo=True)
+    extra = 0.0
+    if faltan:
+        sch = dict(ventanas.SCHEDULE_DEFAULT, **(req.get("schedule") or {}))
+        alto = max(ventanas.regresos_sin_ventanas(req, result)) - float(sch["return_min"]) + 1.0
+        bajo, prueba = 0.0, dict(req, budget_sec=max(1.0, float(req.get("budget_sec", 10)) / 3))
+        for _ in range(6):                      # resolución: (alto - bajo) / 64
+            medio = (bajo + alto) / 2
+            if ventanas.solve_tw(prueba, me, extra_min=medio, solo_ruteo=True)[0]:
+                bajo = medio
+            else:
+                alto = medio
+        extra = alto
+    reiniciar_h4()
+    tw = ventanas.solve_tw(req, me, extra_min=extra)
+    if tw.get("sin_asignar"):                   # defensa: nunca dejar guías fuera por la jornada
+        aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
+        result.setdefault("advertencias", []).insert(0, aviso)
+        result.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=None)
+        return result
+    tw.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=round(extra, 1))
+    tw["sugerencias"] = []
+    if extra > 0:
+        aviso = ventanas.horas_extra(req, [r["horario"]["regreso_min"] for r in tw["routes"]],
+                                     [r["horario"]["salida_min"] for r in tw["routes"]])
+        if aviso:
+            tw.setdefault("advertencias", []).insert(0, aviso)
+    else:
+        tw.setdefault("advertencias", []).insert(0, {
+            "codigo": "jornada", "mensaje": "La ruta más corta para las unidades elegidas se pasaba de la jornada; "
+                                            "se repartieron las entregas para que todas las rutas vuelvan antes del fin."})
+    return tw
+
+
+def _solve_sin_ventanas(req: dict) -> dict:
     fleet = req.get("fleet")
     if fleet is not None:
         if not isinstance(fleet, list) or not fleet or len(fleet) > 64:
@@ -909,8 +1049,9 @@ def _solve_r3l(req: dict) -> dict:
     for pk in req["packages"]:
         por_cliente.setdefault(int(pk["node"]), []).append(
             {"id": str(pk["id"]), "dims": [float(d) for d in pk["dims_cm"]], "mass": float(pk.get("weight_kg", 0)),
-             "fragile": bool(pk.get("fragile", False))})
+             "fragile": bool(pk.get("fragile", False)), "stackable": pk.get("stackable", True)})
     P = r3l.Problem(req["matrix_m"], por_cliente, veh["cargo_cm"], veh["max_weight_kg"], variant, k, seed=seed)
+    P.cap_vol = min(P.cap_vol, veh.get("max_volume_cm3", P.cap_vol))
     restante = max(0.5, budget - (time.perf_counter() - started))
     out = r3l.solve(P, time_limit=restante, seed=seed, init_routes=warm)
     S = out["best"]
@@ -956,7 +1097,7 @@ def _solve_r3l(req: dict) -> dict:
                     "acceso": _resumen_acceso(accesos, puertas), "nucleo": NUCLEO2 + "+r3l",
                     "r3l": {"iters": out["iters"], "usada": True, "segundos": round(out["wall"], 2)}},
         "engine": {"version": ENGINE_VERSION, "perfil": str(req.get("perfil", "fast")), "core": CORE_SHA,
-                   "packer": "p3l", "router": NUCLEO2 + "+r3l"},
+                   "packer": "p3l+h4" if h4_packer.AVAILABLE else "p3l", "router": NUCLEO2 + "+r3l"},
     }
 
 
@@ -1149,7 +1290,7 @@ def _solve_uniform(req: dict) -> dict:
             "demanda_normalizada": bool(NORMALIZAR),
         },
         "engine": {"version": ENGINE_VERSION, "perfil": perfil, "core": CORE_SHA,
-                   "packer": ("p3l+" if p3l_packer.AVAILABLE else "") +
+                   "packer": ("p3l+" if p3l_packer.AVAILABLE else "") + ("h4+" if h4_packer.AVAILABLE else "") +
                              ("extreme-point-3d/native+gravedad" if loading3d._NATIVE is not None
                               else "extreme-point-3d/python+gravedad"),
                    "router": ("%s-portfolio/%dx%d" % (nucleo, len(CONFIGS2 if nucleo == NUCLEO2 else CONFIGS),

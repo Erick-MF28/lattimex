@@ -140,10 +140,50 @@ class R3LTest(unittest.TestCase):
         self.assertLessEqual(res["vehicles"], 2)
         self.assertEqual(sorted(c for r in res["routes"] for c in r["sequence"]), [1, 2, 3, 4])
 
+    def test_hasta_k_no_apila_y_respeta_volumen_util(self):
+        # Dos cajas caben en una sola unidad físicamente. Cada restricción por sí sola obliga a usar dos.
+        for apilable, capacidad in [(False, 2000), (True, 1000)]:
+            with self.subTest(apilable=apilable, capacidad=capacidad):
+                req = {"matrix_m": [[0, 10, 12], [10, 0, 1], [12, 1, 0]],
+                       "vehicle": {"cargo_cm": [10, 10, 20], "max_weight_kg": 100, "max_volume_cm3": capacidad},
+                       "fleet_count": 2, "fleet_mode": "up_to", "budget_sec": 1,
+                       "packages": [{"id": str(i), "node": i, "dims_cm": [10, 10, 10], "weight_kg": 1,
+                                     "stackable": apilable} for i in (1, 2)]}
+                res = er.solve(req)
+                self.assertTrue(res["feasible"])
+                self.assertEqual(sorted(r["sequence"] for r in res["routes"]), [[1], [2]])
+                self.assertTrue(all(p["z"] == 0 for r in res["routes"] for p in r["placements"]))
+
     def test_flota_exacta_no_usa_r3l(self):
         res = er.solve(dict(peticion_cuadro(), fleet_count=2, budget_sec=1.0))
         self.assertFalse(str(res["metrics"].get("nucleo")).endswith("+r3l"))
         self.assertEqual(res["vehicles"], 2)
+
+
+class AcomodoBajoNoApilableTest(unittest.TestCase):
+    """2.0.11: con ocupación baja y un paquete no apilable, P3L (que no conoce «no apilable») ponía algo encima, el
+    acomodo bajo se rechazaba y quedaba el de puntos extremos, que llena desde la cabina hasta el techo (video de
+    Monterrey: Hino al 20 % con la carga a 220 cm en la mitad de la caja)."""
+
+    def test_reserva_la_columna_y_queda_bajo(self):
+        # dos vidrios no apilables en la 4.a entrega y una mezcla de ferretería en 10 entregas (20 % de una Hino)
+        paquetes = [{"id": f"V{j}", "node": 4, "dims_cm": [120, 80, 6], "weight_kg": 22, "fragile": True,
+                     "stackable": False, "keep_upright": True} for j in range(2)]
+        mezcla = [[32, 32, 38]] * 3 + [[40, 30, 20]] * 4 + [[50, 50, 30]] * 2 + [[60, 40, 15]] * 3
+        paquetes += [{"id": f"C{i}-{k}", "node": i, "dims_cm": d, "weight_kg": 10}
+                     for i in range(1, 11) for k, d in enumerate(mezcla)]
+        req = {"vehicle": {"cargo_cm": [600, 240, 220], "max_weight_kg": 7000}, "packages": paquetes,
+               "matrix_m": [[0.0] * 11 for _ in range(11)]}
+        source = er._normalized_source(req, 1)
+        idx = er._items_by_customer(source)
+        er.reiniciar_h4()
+        rep = er._pack_route(source, list(range(1, 11)), 0, idx, "all-constraints", {})
+        self.assertEqual(rep["status"], "heuristic-feasible")
+        self.assertTrue(rep["packer"].endswith("-bajo"), rep["packer"])
+        self.assertLessEqual(max(p["zCm"] + p["heightCm"] for p in rep["placements"]), 76)    # 2.0.10: 113
+        self.assertIsNone(er._verificar(rep["placements"], [600, 240, 220], "all-constraints"))
+        vidrio = [p for p in rep["placements"] if p["lengthCm"] * p["widthCm"] == 120 * 80]
+        self.assertEqual([p["heightCm"] for p in vidrio], [6, 6])     # vuelve a su altura real
 
 
 if __name__ == "__main__":

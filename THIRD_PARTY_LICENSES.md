@@ -55,9 +55,17 @@ Revise los términos de uso de la CRE si redistribuye los precios.
 
 ## El Planner
 
-El LATTIMEX Planner (lattimex.com/planner) usa [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause)
-desde cdnjs y, como fondo, las teselas estándar de OpenStreetMap (`tile.openstreetmap.org`), con la
-atribución "© colaboradores de OpenStreetMap" y sujetas a su
-[política de uso de teselas](https://operations.osmfoundation.org/policies/tiles/). Para uso intensivo
-(flotas grandes, muchos usuarios) conviene un servidor de teselas propio o un proveedor comercial.
-El Planner no forma parte de este repositorio.
+El Planner (`lattimex/planner_v2/`) se distribuye con la licencia MIT de este repositorio e incluye, sin CDN:
+
+| Componente | Uso | Licencia | Aviso |
+|---|---|---|---|
+| [Leaflet](https://leafletjs.com) 1.9.4 | mapa | BSD-2-Clause | `lattimex/planner_v2/vendor/leaflet/LICENSE` |
+| [`<model-viewer>`](https://modelviewer.dev) 3.5.0 de Google, con [three.js](https://threejs.org) 0.163 | modelos 3D (GLB) de las unidades | Apache-2.0 (three.js: MIT) | `lattimex/planner_v2/vendor/model-viewer/LICENSE-model-viewer.txt` |
+| Manrope, JetBrains Mono y Black Ops One | tipografía | SIL OFL 1.1 | `lattimex/planner_v2/fuentes/OFL-*.txt` |
+| [anatomy](https://github.com/wheresryan22/anatomy) (`kit/iso-kit.mjs`), adaptado | figuras isométricas de las unidades y sombreado de paquetes | MIT | `lattimex/planner_v2/vendor/LICENSE-anatomy.txt` |
+
+**Fondo del mapa.** Con internet, el Planner pide las teselas del mapa base *World Street Map* de Esri
+(`server.arcgisonline.com`), con la atribución «Teselas © Esri — Esri, HERE, Garmin, © colaboradores de
+OpenStreetMap». Las teselas se rigen por los [términos de Esri](https://www.esri.com/en-us/legal/terms/full-master-agreement);
+revíselos antes de un uso comercial intensivo. Sin internet, el Planner dibuja las calles del mapa local
+(OpenStreetMap, ODbL). Las rutas, las guías y los demás datos de la operación no se envían a ese servicio.

@@ -1,0 +1,462 @@
+% =========================================================================
+% SENDA-TW — educational guide 4 (LATTIMEX repository)
+% SPDX-License-Identifier: CC-BY-4.0
+% Build: pdflatex senda_tw_guide_en && bibtex senda_tw_guide_en && pdflatex senda_tw_guide_en && pdflatex senda_tw_guide_en
+% Per-size figures in datos_tw/homberger_10s_por_tamano.csv (generated from the contract runs).
+% Translation of guia_senda_tw.tex. Public edition, repository version 2.0.11 (engine lattimex-engine-2.0.0).
+% =========================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=OliveGreen,urlcolor=MidnightBlue]{hyperref}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\definecolor{sendaink}{RGB}{19,34,31}
+\definecolor{sendared}{RGB}{210,75,50}
+\definecolor{sendagreen}{RGB}{11,131,96}
+\newtcolorbox{ideaclave}[1][]{enhanced,breakable,colback=sendagreen!6,colframe=sendagreen!70!black,
+  fonttitle=\bfseries,title={Key idea#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{ejemplo}[1][]{enhanced,breakable,colback=MidnightBlue!4,colframe=MidnightBlue!70,
+  fonttitle=\bfseries,title={Worked example#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{leccion}[1][]{enhanced,breakable,colback=sendared!6,colframe=sendared!85!black,
+  fonttitle=\bfseries,title={Methodological lesson#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{reproducir}[1][]{enhanced,breakable,colback=gray!6,colframe=gray!60!black,
+  fonttitle=\bfseries,title={To reproduce#1},left=6pt,right=6pt,top=4pt,bottom=4pt}
+
+\newcommand{\stw}{SENDA-TW}
+\newcommand{\pp}{\,pp}
+\newcommand{\tsl}[1]{\texttt{\small #1}}
+
+\title{\textbf{SENDA-TW: routes with time windows in ten seconds}\\[0.4em]
+\large Fourth educational guide to the LATTIMEX engine:\\ how SENDA5 was taken to delivery windows,
+the bug that nearly hid it\\ and how it was measured against HGS-VRPTW, PyVRP and OR-Tools}
+\author{Erick Martínez\\
+\small LATTIMEX · independent research · Querétaro, Mexico\\
+\small \texttt{contacto@lattimex.com} · \texttt{https://lattimex.com}}
+\date{December 2026 · version 2.0.11}
+
+\hypersetup{
+  pdftitle={SENDA-TW: routes with time windows in ten seconds. LATTIMEX educational guide 4},
+  pdfauthor={Erick Martínez (LATTIMEX)},
+  pdfsubject={Vehicle routing with time windows (VRPTW) under short time budgets},
+  pdfkeywords={VRPTW, time windows, ruin and recreate, simulated annealing, Solomon, Gehring-Homberger, reproducible evaluation}
+}
+
+\makeatletter
+\def\ps@licenciaguia{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\vtop{\offinterlineskip%
+    \hbox to\textwidth{\hfil\thepage\hfil}%
+    \vskip5pt
+    \hbox to\textwidth{\hfil\scriptsize\textcopyright{} 2026 Erick Martínez (LATTIMEX).
+      CC BY 4.0: \url{https://creativecommons.org/licenses/by/4.0/}\hfil}}}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+
+\begin{document}
+\maketitle
+\thispagestyle{licenciaguia}
+
+\begin{abstract}
+\noindent\textbf{In short.} A customer who only receives between 9 and 12 changes the problem: it is no
+longer enough for the load to fit, the route must also arrive on time. This guide presents \stw, the
+time-window core of the LATTIMEX engine, which the Planner uses as soon as a waybill has a delivery time.
+
+\smallskip
+\noindent \stw{} keeps the SENDA5 loop ---remove chains of neighboring customers, reinsert them with a
+greedy rule and accept with simulated annealing--- and adds three pieces: a constant-time schedule check
+per insertion, a local search around what was reinserted, and a neighbor list that mixes proximity and
+schedule compatibility. Along the way a restore bug that froze the search came to light; fixing it was
+worth more than any new idea.
+
+\smallskip
+\noindent Under a contract frozen before running, on 60 Gehring and Homberger instances (200 to 1,000
+customers), five seeds and 10\,s of wall time, \stw{} is \textbf{0.94\,\%} from the best known solution,
+against 3.24\,\% for PyVRP, 4.58\,\% for HGS-VRPTW and 71\,\% for OR-Tools. The lead over HGS grows with
+size; with 200 customers HGS is still ahead by about three tenths of a point.
+\end{abstract}
+
+\noindent\textbf{Keywords:} vehicle routing; time windows; VRPTW; ruin and recreate; simulated annealing;
+short time budgets; reproducible evaluation; optimization teaching.
+
+\tableofcontents
+\newpage
+
+% =========================================================================
+\section*{How to read this document}
+\addcontentsline{toc}{section}{How to read this document}
+
+This guide continues the three earlier ones in the \tsl{paper/} folder and does not replace them:
+\tsl{senda\_guide\_en.pdf}, \tsl{senda2\_guide\_en.pdf} and \tsl{guia\_senda3.pdf} (in Spanish). It assumes
+the in-place ruin-and-recreate loop of SENDA3 and SENDA5 is known; here only what changes with time
+windows is covered.
+
+\begin{itemize}[leftmargin=1.5em]
+\item Section~\ref{sec:problema} defines the problem and the measurement rules.
+\item Section~\ref{sec:nucleo} describes \stw{} piece by piece.
+\item Section~\ref{sec:error} tells the story of the restore bug and what it taught.
+\item Section~\ref{sec:nofunciono} summarizes the ideas that did not work.
+\item Sections~\ref{sec:medicion} and~\ref{sec:limites} present the measurement and its limits.
+\item Section~\ref{sec:planner} explains how the Planner uses it, and~\ref{sec:pruebalo}, how to try it.
+\end{itemize}
+
+\paragraph{The regime of this document.} As in the earlier guides, \stw{} was designed for a planner
+that answers while the user waits. All measurements use wall-time budgets of 2 to 30 seconds, one thread
+and a single machine. Published figures of other solvers usually use minutes or hours; this guide claims
+nothing about that regime.
+
+% =========================================================================
+\section{The problem}
+\label{sec:problema}
+
+In the vehicle routing problem with time windows (VRPTW) each customer $i$ has a demand $q_i$, a service
+time $s_i$ and a window $[e_i,\,l_i]$. A fleet of at most $K$ identical vehicles of capacity $Q$ leaves a
+depot with its own window $[e_0,\,l_0]$. The rules of the 12th DIMACS Implementation
+Challenge~\cite{dimacs2021} are used:
+
+\begin{itemize}[leftmargin=1.5em]
+\item the vehicle may arrive early and wait, but must \emph{start} service within the window, endpoints
+included;
+\item each route returns to the depot before $l_0$ and respects capacity;
+\item the cost and travel time of each arc are the Euclidean distance truncated to one decimal;
+\item total distance is minimized and the number of vehicles is reported separately.
+\end{itemize}
+
+The classic benchmarks are the 56 Solomon instances~\cite{solomon1987} (100 customers) and the 300
+Gehring and Homberger instances~\cite{gehring1999} (200 to 1,000 customers). Both have six classes: C
+(clustered customers), R (random) and RC (mixed), each with type 1 (narrow windows, short routes) and
+type 2 (wide windows, long routes).
+
+\begin{ideaclave}
+With narrow windows, most positions where a customer would ``fit'' by capacity are impossible by
+schedule. In the first prototype, 94\,\% of the positions that passed the capacity filter were discarded
+by schedule. Checking the schedule fast is the first condition for the search to do enough iterations
+in 10\,s.
+\end{ideaclave}
+
+% =========================================================================
+\section{\stw{} piece by piece}
+\label{sec:nucleo}
+
+\subsection{Initial construction}
+
+Customers are sorted by window closing time ($l_i$) and each one is inserted at the feasible position
+that adds the least distance. A new route is opened if vehicles remain and a round trip to that customer
+alone costs less than the best insertion. Whatever fits nowhere is left pending.
+
+\subsection{Constant-time schedule check}
+
+For each routed customer $v$ two numbers are kept~\cite{savelsbergh1992}: $\mathit{est}_v$, the earliest
+possible service start (computed forward from the depot), and $\mathit{lst}_v$, the latest start that
+still leaves the rest of the route feasible (computed backward from the depot's closing time). Inserting
+$v$ between $a$ and $b$ is feasible if
+\[
+\mathit{start}_v = \max\bigl(e_v,\ \mathit{est}_a + s_a + d_{av}\bigr) \le l_v
+\quad\text{and}\quad
+\mathit{start}_v + s_v + d_{vb} \le \mathit{lst}_b .
+\]
+Two comparisons suffice, without walking the route. Only when a change is accepted are $\mathit{est}$ and
+$\mathit{lst}$ recomputed for the touched routes, in time proportional to their length.
+
+\begin{ejemplo}[: does a customer fit between two stops?]
+A route visits $a$ and then $b$. Service at $a$ starts at 9:40 ($\mathit{est}_a$) and lasts 10\,min; from
+$a$ to $v$ takes 15\,min and from $v$ to $b$, 10\,min. Customer $v$ is open from 10:00 to 12:00 and its
+service takes 10\,min. The latest start that $b$ tolerates without breaking the rest of the route is
+10:30 ($\mathit{lst}_b$).
+
+The vehicle reaches $v$ at 10:05, inside the window, so $\mathit{start}_v = 10{:}05$. It finishes at 10:15
+and reaches $b$ at 10:25, before 10:30. The insertion is feasible. If $\mathit{lst}_b$ were 10:20 it would
+not be, even though $v$ is inside its own window.
+\end{ejemplo}
+
+\subsection{The loop}
+
+The loop is SENDA5's with capacity and schedule as hard constraints: nothing infeasible is accepted, and
+there are no penalties.
+
+\begin{algorithm}[H]
+\caption{One iteration of \stw}
+\begin{algorithmic}[1]
+\Require feasible solution $S$, temperature $T$
+\State pick a random seed customer
+\State \textbf{ruin:} remove short chains of consecutive customers on the routes of its neighbors
+\State \textbf{recreate:} reinsert each removed customer at its best feasible position (with blinks:
+  sometimes the best is skipped)
+\If{every third iteration}
+  \State \textbf{H7:} local search around what was reinserted; each move is evaluated first by distance
+  and the schedule is checked only if it improves
+\EndIf
+\If{some customer did not fit}
+  \State restore $S$
+\ElsIf{annealing accepts at temperature $T$}
+  \State keep the new solution
+\Else
+  \State restore $S$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Neighbors with a schedule: the difference between TW1 and TW2}
+
+Ruin picks its chains on the routes of the seed's 15 neighbors. In \textbf{\stw1} the neighbors are the
+15 nearest customers. But two customers that are close on the map can be incompatible in time: one
+closes at 9 and the other opens at 15. \textbf{\stw2} keeps the 10 nearest and picks 5 more by schedule
+compatibility: it prefers a connection that arrives before the next customer closes and orders by five
+times the distance plus the minimum unavoidable wait. The Planner's engine uses \stw2.
+
+% =========================================================================
+\section{A bug that teaches: the restore}
+\label{sec:error}
+
+When an iteration is rejected, the core puts the touched routes back as they were. Early versions did it
+route by route: clear one route's index and restore it, then the next. If the iteration had moved a
+customer from route $A$ to route $B$ and $A$ was restored before $B$, clearing $B$ left that customer with
+no route in the index. Solutions stayed feasible, but the customer could no longer be removed or serve as
+a neighbor.
+
+With narrow windows many iterations are rejected, so these ``orphans'' piled up until they covered almost
+every customer and the search froze: in classes R1 and RC1, 98\,\% of iterations rebuilt exactly the same
+solution. The fix is to clear all touched routes first and then restore them.
+
+\begin{table}[H]
+\centering
+\caption{Effect of fixing the restore on the 56 Solomon instances (10\,s, three seeds). Exploratory,
+development set; PyVRP measured in the same session.}
+\label{tab:restore}
+\begin{tabular}{lrrr}
+\toprule
+ & With the bug & Fixed & PyVRP 0.14.1 \\
+\midrule
+Mean gap & 1.416\,\% & \textbf{0.068\,\%} & 0.284\,\% \\
+Customers with no route at the end (R1) & 98.5 & 0 & --- \\
+Identical iterations (R1) & 98.7\,\% & 33.7\,\% & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{leccion}
+Several ideas that seemed to help ---such as route elimination--- worked because they rebuilt the whole
+index and undid the bug by accident. Once it was fixed those gains vanished, and a conclusion recorded in
+the log (``\stw{} loses on type 1 because it uses more vehicles'') was retracted. Before explaining a
+result with the algorithm, check that the program does what you think: counting routeless customers and
+iterations that change nothing took one line and revealed everything.
+\end{leccion}
+
+The same pattern was in the restore of SENDA5's CVRP core. The SENDA5 figures published in version 1.3.0
+were measured with it; its effect on CVRP awaits its own measurement.
+
+% =========================================================================
+\section{What did not work}
+\label{sec:nofunciono}
+
+Each idea was tested against a control on the same seeds and with a threshold fixed before running.
+These did not meet it:
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Route elimination} (SENDA5's state machine). On the fixed core it removed vehicles (8.60 to
+8.49 on average) at the cost of distance: 0.19\pp{} worse on Solomon, with not a single instance
+improved. It stays off.
+\item \textbf{Repairing among three routes} instead of two: 0.02\pp{} worse on the four decisive
+instances.
+\item \textbf{Offering an empty vehicle} to the repair: inconclusive; a single instance moved the mean.
+\item \textbf{Allowing penalized lateness} in two-move bridges: 0.31\pp{} better, below the 1\pp{}
+threshold.
+\end{itemize}
+
+\begin{ideaclave}
+Publishing what did not work spares others from repeating the experiment and makes clear that the final
+result did not come from trying ideas until one won by chance.
+\end{ideaclave}
+
+% =========================================================================
+\section{The measurement}
+\label{sec:medicion}
+
+\subsection{Design}
+
+The contract was frozen before running, with SHA-256 hashes of the manifest, data, adapters, analyzer and
+binaries.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Instances:} 60 Gehring and Homberger instances, two per combination of six classes and five
+sizes, sampled with a fixed seed from the reserve instances, different from those used in development and
+in the earlier measurement against PyVRP.
+\item \textbf{Repetitions:} five seeds per instance; 2,100 runs in total.
+\item \textbf{Arms:} \stw1 (control), \stw2, HGS-VRPTW~\cite{kool2022hgstw}, PyVRP
+0.14.1~\cite{wouda2024pyvrp}, OR-Tools 9.15~\cite{ortools} (path-cheapest-arc first solution and guided
+local search), VROOM~\cite{vroom} (exploration level 5) and jsprit 2.0.0~\cite{jsprit}. All with one
+thread and interleaved at random in the same session.
+\item \textbf{Clock:} 10.000\,s of wall time from when the supervisor sends the instance until it receives
+the routes, including reading, matrix, construction and delivery. A late answer counts as not delivered.
+\item \textbf{Verification:} every received solution is checked with an independent verifier (coverage,
+capacity, fleet, service start and return) and its cost recomputed.
+\item \textbf{Inference:} resampling of whole instances within each size (10,000 replicates), 97.5\,\%
+CIs for the two main contrasts (Bonferroni correction) and 95\,\% for the descriptive ones.
+\end{itemize}
+
+\subsection{Results}
+
+\begin{table}[H]
+\centering
+\caption{Mean gap to the best known solution, by size, at 10\,s. Each instance averages its seeds with a
+solution; in parentheses, instances with at least one solution when some are missing.}
+\label{tab:homberger}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Solver & 200 & 400 & 600 & 800 & 1,000 & All 60 & Runs \\
+\midrule
+\textbf{\stw2} & \textbf{0.38} & \textbf{0.69} & \textbf{1.09} & \textbf{1.14} & \textbf{1.38} & \textbf{0.94} & 300/300 \\
+\stw1 & 0.50 & 0.71 & 1.12 & 1.20 & 1.64 & 1.03 & 300/300 \\
+PyVRP & 0.58 & 1.78 & 3.07 & 4.59 & 6.19 & 3.24 & 300/300 \\
+HGS-VRPTW & 0.21 & 1.74 & 4.14 & 6.63 & 10.17 & 4.58 & 296/300 \\
+OR-Tools & 9.06 & 35.6 (11) & 100.7 & 102.7 & 107.0 (11) & 71.0 & 261/300 \\
+VROOM & 9.31 & 9.64 (6) & --- & --- & --- & --- & 87/300 \\
+jsprit & 10.23 & 32.1 & 44.3 (8) & --- & --- & --- & 140/300 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\textwidth,height=6.2cm,xlabel={Customers},ylabel={Mean gap (\%)},
+  xtick={200,400,600,800,1000},ymin=0,ymax=11,legend pos=north west,legend cell align=left,
+  grid=major,grid style={gray!20}]
+\addplot[very thick,color=MidnightBlue,mark=*] coordinates {(200,0.382)(400,0.692)(600,1.09)(800,1.14)(1000,1.38)};
+\addlegendentry{\stw2}
+\addplot[thick,color=OliveGreen,mark=square*] coordinates {(200,0.58)(400,1.78)(600,3.07)(800,4.59)(1000,6.19)};
+\addlegendentry{PyVRP}
+\addplot[thick,color=BrickRed,mark=triangle*] coordinates {(200,0.21)(400,1.74)(600,4.14)(800,6.63)(1000,10.17)};
+\addlegendentry{HGS-VRPTW}
+\end{axis}
+\end{tikzpicture}
+\caption{Mean gap at 10\,s by size (Table~\ref{tab:homberger}). OR-Tools, VROOM and jsprit are off the
+scale.}
+\label{fig:tamano}
+\end{figure}
+
+\paragraph{Main contrasts.} The contract set two questions. \emph{Does \stw{} beat HGS-VRPTW?} With the
+control configuration (\stw1), the gap difference was $-3.54$\pp{} (97.5\,\% CI $[-4.38,\,-2.74]$) and
+the per-instance win balance $+0.53$ (CI $[0.38,\,0.67]$). \emph{Does \stw2 improve on \stw1?} Yes:
+$-0.10$\pp{} (CI $[-0.18,\,-0.02]$) with balance $+0.21$ (CI $[0.06,\,0.35]$), which is why \stw2 was
+adopted in the engine.
+
+\paragraph{Descriptive contrasts.} Against PyVRP, $-2.21$\pp{} (95\,\% CI $[-2.66,\,-1.77]$), balance
+$+0.73$. In an earlier confirmatory measurement, with another 60 reserve instances and three seeds, the
+control core also beat PyVRP at 10\,s ($1.17$ vs $3.50$\,\%), at 30\,s ($0.81$ vs $1.86$\,\%) and at 2\,s
+($4.25$ vs $27.85$\,\%), in all five sizes and both types.
+
+\begin{leccion}
+OR-Tools shows gaps of 100\,\%: that describes this adapter (path-cheapest-arc and guided local search)
+at 10\,s, not the library's potential. VROOM and jsprit missed the deadline on most large instances. A
+fair comparison states which configuration of each rival was measured and in which regime.
+\end{leccion}
+
+% =========================================================================
+\section{Where it does not win and what cannot be claimed}
+\label{sec:limites}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{With 200 customers HGS-VRPTW is still ahead:} $+0.29$\pp{} against \stw1 and a balance of
+$-0.53$.
+\item \textbf{Only 10 seconds.} With budgets of minutes or hours, HGS-VRPTW and PyVRP keep improving and
+the figures published in the literature are better than those in this table. This guide claims nothing
+about that regime.
+\item \textbf{One machine:} a laptop with an 8th-generation Intel Core processor and Windows, one logical
+processor per arm. Times change with the hardware.
+\item \textbf{Homogeneous fleet and Euclidean distance.} In the Planner the fleet is mixed and time is
+estimated from distance and average speed (Section~\ref{sec:planner}); those cases are not in the
+benchmark.
+\item \textbf{Solomon was the development set.} The figures in Table~\ref{tab:restore} are exploratory;
+the confirmatory ones are the Gehring and Homberger figures.
+\end{itemize}
+
+% =========================================================================
+\section{How the Planner uses it}
+\label{sec:planner}
+
+The Planner calls \stw{} as soon as a waybill in the operation has a delivery window
+(\tsl{lattimex/engine/ventanas.py}); without windows it uses SENDA5.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Travel time:} the road map only stores distances, so time is distance divided by the work
+day's average speed (25\,km/h by default). It is an estimate without traffic.
+\item \textbf{Work day:} each vehicle has its departure time and all must return before closing.
+\item \textbf{Mixed fleet:} the core handles a single capacity. It routes with the largest, the most
+loaded routes go to the largest vehicles and whatever does not fit is reinserted.
+\item \textbf{Never outside the window:} a waybill that cannot be delivered on time is reported with its
+reason (unreachable window, outside the work day, no vehicle available, does not fit) and the suggestion
+to add a vehicle or leave it for the next operation.
+\item \textbf{Safeguard:} if the core returned a solution that misses a customer or breaks capacity or
+schedule, the engine discards it and keeps the construction.
+\end{itemize}
+
+% =========================================================================
+\section{Conclusions and future work}
+\label{sec:conclusiones}
+
+Taking the SENDA5 loop to time windows worked with three pieces: checking the schedule in constant time,
+searching locally around what was reinserted and choosing neighbors that are compatible in time. The
+largest gain, however, came from fixing a restore bug. At 10\,s, on instances of 400 to 1,000 customers,
+\stw{} beats the free rivals measured; with 200 customers HGS-VRPTW is still ahead.
+
+Pending: measure the same bug in the CVRP core; time the matrix, construction and neighbor list
+separately at 1,000 customers, where construction takes 0.7\,s; and measure with real street times and
+a mixed fleet.
+
+% =========================================================================
+\section{Try it on your computer}
+\label{sec:pruebalo}
+
+\begin{reproducir}[: a Solomon or Homberger instance]
+Download the instances from the DIMACS challenge repository (for example
+\url{https://github.com/laser-ufpb/VRPTWController}, folder \tsl{Instances}) and, from the LATTIMEX root:
+
+\smallskip
+\tsl{python -m pip install -r requirements.txt}\\
+\tsl{python -m lattimex build}\\
+\tsl{python -m lattimex vrptw C101.txt --time 10 --bks 827.3}\\
+\tsl{python -m lattimex vrptw C1\_2\_1.txt --time 10 --bks 2698.6 --sol C1\_2\_1.sol}
+
+\smallskip
+The output reports vehicles, cost, wall time, the gap if \tsl{--bks} is given, and whether the routes
+passed the independent verifier (\tsl{lattimex/vrptw.py}). Time-limited searches may give different
+routes depending on the machine and its load.
+\end{reproducir}
+
+\begin{reproducir}[: in the Planner]
+Install the Planner (\tsl{docs/en/IMPLEMENTATION\_GUIDE.md}), create an operation and, in the waybills,
+set \tsl{ventana\_inicio} and \tsl{ventana\_fin} as HH:MM. After optimizing, each route's detail shows
+the arrival, start and end time of every stop, and the undeliverable waybills with their reason.
+\end{reproducir}
+
+Gaps by size and solver are in \tsl{paper/datos\_tw/homberger\_10s\_por\_tamano.csv}.
+
+\bibliographystyle{plain}
+\bibliography{referencias_en}
+
+\end{document}

@@ -2,8 +2,15 @@
 
 *[Versión en español](../API_LOCAL.md)*
 
-Every `/api/*` route requires an allowed `Origin` and the `X-LATTIMEX-Runtime-Token` header
-(obtained from `GET /api/runtime`). See [SECURITY.md](SECURITY.md).
+Every `/api/*` route requires an allowed `Origin` (a local program sends `Origin: http://127.0.0.1:<port>`), the
+`X-LATTIMEX-Runtime-Token` header (obtained from `GET /api/runtime`) and, since version 2.0, a user session.
+To connect a program (ERP, WMS):
+
+1. `GET /api/runtime` → `runtime_token`.
+2. `POST /api/auth/login` with `{"username": …, "password": …}` → `ltx_sesion` cookie (12 hours).
+3. On every request, send the cookie (or its value in the `X-LTX-Sesion` header) and `X-LATTIMEX-Runtime-Token`.
+
+Create a dedicated account for the program with the minimum role it needs. See [SECURITY.md](SECURITY.md).
 
 | Method and route | Use |
 |---|---|

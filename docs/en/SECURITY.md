@@ -2,22 +2,35 @@
 
 *[Versión en español](../SECURITY.md)*
 
-The local server has access to operational data (addresses, phone numbers, costs). These are its
-defenses, all covered by `tests/test_local_api.py`:
+The local server holds operational data (addresses, phone numbers, costs, emergency contacts). These are its
+defenses:
 
 | Threat | Defense |
 |---|---|
-| Another computer on the network tries to connect | It listens on `127.0.0.1` only. |
-| An arbitrary website tries to read or write data | Only requests whose `Origin` is on the allow list are accepted (by default `https://lattimex.com`). The CORS preflight from other origins receives 403. |
-| DNS rebinding | The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`. |
-| Request without preflight (CSRF) | Every data route requires the `X-LATTIMEX-Runtime-Token` header, which forces a preflight and changes on every start. |
-| Tampered map (the graph is loaded with `pickle`) | Before loading it, its SHA-256 is compared with the one recorded when it was built (`data/maps/<name>.json`). Build maps yourself; do not load third-party `.gpickle` files. |
-| Background map privacy | The browser requests from `tile.openstreetmap.org` only the tiles of the visible area (with `Referer` reduced to the origin). Shipments, routes, costs and addresses are never sent. The Planner's CSP only allows images from that domain. |
-| Fuel price lookup | Automatic mode only: the server downloads two public CRE files (`publicacionexterna.azurewebsites.net`) at most every 12 hours. It sends no operational data; documents with a DTD and files larger than 40 MB are rejected. In manual mode there is no connection at all. |
-| Huge requests | Maximum body of 5 MB, 1000 points and 300 s of computation per run. |
+| Access without an account | Every data route requires a user session. Passwords are stored with scrypt and a per-user salt, never in plain text. Sessions last 12 hours and travel in an `HttpOnly; SameSite=Strict` cookie. |
+| Password guessing | Five failed attempts lock the user for 15 minutes. E-mailed recovery codes expire after 15 minutes. |
+| Excess permissions | Implementer, administration, planning, dispatch and read-only roles; the server checks the role on every route. Only the implementer creates or changes accounts. |
+| Another computer on the network tries to connect | By default it listens only on `127.0.0.1`. Network mode (`red --activar --hosts <IP>`) opens it to the local network and accepts only the `Host` header of the registered IPs. |
+| Any website tries to read or write data | Only requests from the Planner's own origin (`http://127.0.0.1:<port>` or the network-mode IPs) are accepted. CORS preflight from other origins gets 403. |
+| DNS rebinding | The `Host` header must be `127.0.0.1:<port>`, `localhost:<port>` or a network-mode IP. |
+| Request without preflight (CSRF) | Every data route also requires the `X-LATTIMEX-Runtime-Token` header, which changes on every start. |
+| Untraceable changes | Every create, change, deactivation, sign-in and document goes to the audit log with user and time, chained with SHA-256 hashes. Numbered documents are never modified. `implementador estado` verifies the chain. |
+| Tampered map (the graph is loaded with `pickle`) | Before loading, its SHA-256 is compared with the one recorded when it was built (`maps/<name>.json`). Build maps yourself; do not load third-party `.gpickle` files. |
+| Planner files | Served only from `lattimex/planner_v2/`, never outside that folder, with `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`. |
+| Huge requests | 5 MB maximum body (22 MB for images and 3D models), 1000 points and 300 s of computation per run. |
 
-Residual risk: any script running inside an allowed origin (lattimex.com) can talk to the server
-while it is on. That is why the Planner page loads no analytics and no inline scripts, and its CSP
-only allows its own scripts and Leaflet.
+## Connections to the internet
 
-Vulnerability reports: contacto@lattimex.com.
+| Destination | When | What is sent |
+|---|---|---|
+| `server.arcgisonline.com` (Esri) | When viewing the map, if online | Only the coordinates of the visible tiles. |
+| Overpass / OpenStreetMap | When preparing or enlarging the map | The map rectangle. |
+| `publicacionexterna.azurewebsites.net` (CRE) | Automatic fuel price, at most every 12 h | Nothing: it only downloads two public files (documents with a DTD and files over 40 MB are rejected). |
+| Your SMTP server | Password recovery, if configured | The code to the user's e-mail. |
+
+## Network mode
+
+Network mode uses unencrypted HTTP and is meant only for the office's internal network. Do not expose the port
+to the internet or open it on public or guest networks. To turn it off: `red --desactivar` and restart the Planner.
+
+Report vulnerabilities to contacto@lattimex.com.

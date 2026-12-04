@@ -2,188 +2,181 @@
 
 <img src="docs/img/lattimex-marca.svg" width="300" alt="LATTIMEX · Rutas que caben.">
 
-### Rutas y acomodo de carga en un solo plan, calculados en su propia computadora
+### Rutas, ventanas de entrega y acomodo de carga en un solo plan, calculados en su propia computadora
 
-Decida qué unidad atiende cada entrega, en qué orden recorre las paradas<br>
-y cómo acomodar las cajas para descargarlas sin mover las demás.
+Un **Planner listo para instalar**, el **motor de optimización** que lo mueve<br>
+y la **investigación** que lo respalda. Todo con licencia MIT.
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.3.0-2747d9)](CHANGELOG.md)
-[![Núcleo](https://img.shields.io/badge/n%C3%BAcleo-SENDA5-2747d9)](docs/SENDA5.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.0.11-2747d9)](CHANGELOG.md)
+[![Núcleos](https://img.shields.io/badge/n%C3%BAcleos-SENDA5%20%C2%B7%20SENDA--TW-2747d9)](#resultados)
 [![Pruebas](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml/badge.svg)](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-f59e0b)](LICENSE)
+[![Windows](https://img.shields.io/badge/instalador-Windows-5f6779)](https://github.com/Erick-MF28/lattimex/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-5f6779)](pyproject.toml)
-[![Núcleos en C++](https://img.shields.io/badge/n%C3%BAcleos-C%2B%2B-5f6779)](native/)
 
-[**Probar en 10 minutos**](#probar-en-10-minutos) · [Cómo funciona](#cómo-funciona) · [Resultados de SENDA5](#senda5-el-núcleo-de-ruteo) · [Implementación](#implementación-en-su-operación) · [English](README.en.md)
+[**⬇ Descargar el Planner**](https://github.com/Erick-MF28/lattimex/releases/latest) · [Guía de implementación](docs/GUIA_IMPLEMENTACION.md) · [Recorrido](#recorrido-del-planner) · [Resultados](#resultados) · [Desde el código](#desde-el-código) · [English](README.en.md)
 
 </div>
 
 <br>
 
-<p align="center"><img src="docs/img/readme/planner-planificacion.webp" width="100%" alt="Vista de Planificación del Planner: seis rutas sobre el mapa de Querétaro, la lista de vagonetas con paradas, kilómetros y costo, y los indicadores del plan."></p>
+<p align="center"><img src="docs/img/planner2/rutas-mapa.webp" width="100%" alt="Comercial Planner, vista de Optimización: seis rutas sobre la red vial de Monterrey, cada una con su unidad, operario, entregas, kilómetros, costo y ocupación."></p>
 
-<p align="center"><sub>Ejemplo incluido en el Planner: 300 entregas sintéticas y seis vagonetas en Querétaro, optimizadas con el motor 1.9.0 (466 km, acomodo verificado). Mapa © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>.</sub></p>
+<p align="center"><sub>Comercial Planner 2.0 con datos de demostración: 160 guías ficticias en Monterrey, tres estaquitas y tres Hino, con ventanas de entrega. Mapa © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>.</sub></p>
 
-## ¿Para quién es?
-
-<table>
-<tr>
-<td width="32%">🚚 &nbsp;<b>Planeadores de flotilla</b></td>
-<td>Arman las rutas del día sin hojas de cálculo. Ven en el mapa qué recorre cada unidad y en 3D cómo va la carga.</td>
-</tr>
-<tr>
-<td width="32%">📦 &nbsp;<b>Dueños y directores de reparto</b></td>
-<td>Comparan kilómetros, costo y unidades necesarias antes de despachar. Los datos de la operación no salen de su equipo.</td>
-</tr>
-<tr>
-<td width="32%">🧑‍💻 &nbsp;<b>Desarrolladores e investigadores</b></td>
-<td>Disponen de un motor MIT con núcleos en C++, una API local, pruebas reproducibles y mediciones auditadas contra solucionadores de referencia.</td>
-</tr>
-</table>
-
-## Qué resuelve en un día de reparto
+## Qué hay en este repositorio
 
 <table>
 <tr>
 <td width="33%" valign="top">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/ilus-rutas-oscuro.svg">
-<img src="docs/img/readme/ilus-rutas-claro.svg" width="100%" alt="Ilustración: tres rutas salen del centro de distribución con sus paradas numeradas en orden">
-</picture>
-<p><b>1 · Quién va y por dónde</b><br>
-Asigna las entregas a las unidades y ordena las paradas sobre las calles reales. Cada ruta muestra sus paradas, sus kilómetros y su costo.</p>
+<h4>🖥️ Un Planner ejecutable</h4>
+<b>Comercial Planner</b> se instala en Windows y se usa desde el navegador. Captura de guías, flota y operarios, optimización con ventanas de entrega, acomodo 3D, hojas de carga y descarga con folio, cuentas por rol, bitácora y modo red para la oficina.
+<br><br><a href="https://github.com/Erick-MF28/lattimex/releases/latest">Descargar</a> · <a href="docs/GUIA_IMPLEMENTACION.md">Guía de implementación</a>
 </td>
 <td width="33%" valign="top">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/ilus-carga-oscuro.svg">
-<img src="docs/img/readme/ilus-carga-claro.svg" width="100%" alt="Ilustración: cajas acomodadas en la vagoneta; las de la parada 1 quedan junto a la puerta">
-</picture>
-<p><b>2 · Cómo va la carga</b><br>
-Acomoda cada caja según sus medidas, su peso y su apoyo. Lo que se entrega primero queda junto a la puerta.</p>
+<h4>⚙️ El motor</h4>
+Núcleos en C++: <b>SENDA5</b> para rutas con capacidad, <b>SENDA-TW</b> para ventanas de tiempo, y <b>P3L</b> y <b>H4</b> para el acomodo 3D. Servidor local con API, mapas de OpenStreetMap y comandos para resolver instancias de la literatura.
+<br><br><a href="docs/ARCHITECTURE.md">Arquitectura</a> · <a href="docs/API_LOCAL.md">API local</a>
 </td>
 <td width="33%" valign="top">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/ilus-hoja-oscuro.svg">
-<img src="docs/img/readme/ilus-hoja-claro.svg" width="100%" alt="Ilustración: hoja de ruta con cuatro paradas, sus bultos y la puerta de descarga">
-</picture>
-<p><b>3 · Qué recibe el operario</b><br>
-Una hoja de ruta con las paradas en orden, los bultos de cada entrega y las indicaciones de descarga.</p>
+<h4>📚 La investigación</h4>
+Guías educativas que explican cada algoritmo, cómo se midió contra los solucionadores de referencia y dónde no gana. Datos, protocolos y pruebas para reproducir los resultados.
+<br><br><a href="paper/guia_senda_tw.pdf">Guía de SENDA-TW</a> · <a href="docs/SENDA5.md">Resultados de SENDA5</a>
 </td>
 </tr>
 </table>
 
-## Probar en 10 minutos
+## Instalar en Windows
 
-**Requisitos:** Python 3.10 o superior y un compilador de C++. Si no tiene compilador, instale uno con `python -m pip install ziglang`. En Windows, clone el repositorio en una ruta corta, como `C:\lattimex`.
+1. Descargue `ComercialPlanner-2.0.11-setup.exe` y `implementador-2.0.11-windows.zip` de la [última versión](https://github.com/Erick-MF28/lattimex/releases/latest).
+2. Instale el Planner y ábralo desde el menú Inicio. La primera vez, elija su ciudad y pulse **Preparar mapa**.
+3. Con la herramienta de configuración, cree su cuenta y dé de alta sus centros de distribución, unidades y operarios:
 
-**1. Descargue el código e instale las dependencias**
-
-```bash
-git clone https://github.com/Erick-MF28/lattimex.git
-cd lattimex
-python -m pip install -r requirements.txt
+```powershell
+.\implementador.exe inicial --usuario administrador --nombre "Su nombre"
+.\implementador.exe --login administrador cedis --nuevo "CEDI Centro" --lat 20.5888 --lng -100.3899
+.\implementador.exe --login administrador catalogo --vehiculos vehiculos.csv --operarios operarios.csv
 ```
 
-**2. Compile el motor.** Este paso genera las bibliotecas nativas de ruteo y de acomodo.
+La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador aún no está firmado: Windows puede pedir **Más información → Ejecutar de todas formas**.
 
-```bash
-python -m lattimex build
-```
+> [!NOTE]
+> Los datos se quedan en `%LOCALAPPDATA%\ComercialPlanner`. El Planner no envía los datos de su operación a internet. Con conexión, descarga una vez las calles de su ciudad y el fondo del mapa (teselas de Esri); si usted lo activa, consulta los precios públicos de combustible o envía correos para recuperar contraseñas. Sin internet sigue funcionando con las calles locales.
 
-**3. Construya el mapa vial.** El ejemplo descarga Querétaro de OpenStreetMap. Para otra ciudad, cambie el recuadro `sur,oeste,norte,este` y el nombre.
+## Recorrido del Planner
 
-```bash
-python -m lattimex map --bbox 20.47,-100.52,20.82,-100.22 --name queretaro
-```
-
-**4. Inicie el servidor local y abra el Planner**
-
-```bash
-python -m lattimex serve
-```
-
-Deje el servidor en ejecución y abra **[lattimex.com/planner](https://lattimex.com/planner)**. Permita la conexión con el dispositivo si el navegador la solicita. El Planner trabaja con el servidor de su computadora en `127.0.0.1`.
-
-**5. Optimice el ejemplo.** En **Guías**, pulse **Cargar ejemplo**. En **Planificación**, pulse **Optimizar**. Al terminar, seleccione una vagoneta para revisar sus paradas y el acomodo de su carga.
-
-<p align="center"><img src="docs/img/readme/planner-resultados.webp" width="100%" alt="Vista de Resultados del Planner: acomodo 3D de la vagoneta Demo 1 de la cabina a la puerta, costo desglosado y plan de descarga con 61 de 61 entregas sin mover cajas."></p>
-<p align="center"><sub>Resultados de la vagoneta Demo 1: sus 61 entregas se descargan sin mover otras cajas.</sub></p>
-
-> [!TIP]
-> Compruebe la instalación con `python -m lattimex doctor`. Para trabajar sin terminal, use `python -m lattimex app`: inicia el servidor y abre el Planner desde una ventana. Para separar los datos de cada operación, arranque con `python -m lattimex serve --data D:\operaciones\cliente_a`. En Windows, consulte el [empaquetado](packaging/windows/README.md).
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/img/planner2/flota-3d.webp" width="100%" alt="Flota: la ficha de una Hino con su caja de carga de 600 × 240 × 220 cm dibujada sobre el modelo 3D de la unidad.">
+<p><b>1 · Su flota con medidas reales.</b> Cada unidad con su caja de carga, capacidad, puertas, rendimiento, combustible y costos. Si tiene un modelo 3D de la unidad (GLB), se muestra girable.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/img/planner2/rutas-mapa.webp" width="100%" alt="Optimización: rutas de colores sobre la red vial de Monterrey y la lista de rutas con costo y ocupación.">
+<p><b>2 · Rutas sobre calles reales.</b> Elija unidades, hora de salida y operarios. El motor respeta capacidad, ventanas de entrega y jornada. Lo que no se puede entregar se informa con su motivo.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/img/planner2/acomodo-3d.webp" width="100%" alt="Carga y despacho: acomodo 3D verificado de 153 cajas en una Hino, con la lista de descarga por parada.">
+<p><b>3 · Acomodo 3D verificado.</b> Cada caja en su lugar, respetando peso, apoyo, fragilidad, paquetes no apilables y el orden de descarga por la puerta. Se recorre caja por caja.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/img/planner2/hoja-carga.webp" width="100%" alt="Hoja de carga con folio: planta y corte de la caja en rejilla de tramos, carriles y niveles, y la posición de cada caja.">
+<p><b>4 · Hojas de carga y descarga con folio.</b> La posición de cada caja por tramo, carril y nivel para el patio, y el orden de entrega para el operario. Todo queda en la bitácora.</p>
+</td>
+</tr>
+</table>
 
 ## Cómo funciona
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flujo-oscuro.svg">
-  <img src="docs/img/readme/flujo-claro.svg" width="100%" alt="Flujo en cinco pasos: guías y flota, mapa vial, ruteo SENDA5, acomodo 3D P3L y verificación. Los pasos 2 a 5 se ejecutan en la computadora del usuario. El resultado se muestra en el Planner.">
+  <img src="docs/img/readme/flujo-claro.svg" width="100%" alt="Flujo en cinco pasos: guías y flota, mapa vial, ruteo, acomodo 3D y verificación, todo en la computadora del usuario.">
 </picture>
 
-El servidor local solo escucha en `127.0.0.1` y exige un token de sesión. Las guías, la flota y los planes se quedan en su equipo ([seguridad](docs/SECURITY.md)). El motor resuelve juntos el ruteo y el acomodo. Si las cajas de una ruta no caben respetando el orden de descarga, el plan lo advierte y marca la ruta.
+El Planner y el motor corren en la misma computadora. El servidor escucha en `127.0.0.1` (o en la red local si usted lo activa), pide usuario y contraseña, y registra cada cambio en una bitácora con cadena de huellas ([seguridad](docs/SECURITY.md)).
 
 | Pieza | Qué hace | Dónde está |
 |---|---|---|
-| **SENDA5** | Ruteo de vehículos con capacidad (CVRP). Con menos de 125 nodos usa SENDA2. | [`native/senda5_core.cpp`](native/senda5_core.cpp) |
-| **P3L** | Acomodo 3D con peso, apoyo, fragilidad y orden de descarga por puerta. | [`native/p3l.cpp`](native/p3l.cpp) |
-| **Motor** | Combina ruteo, acomodo y verificación. Con menos de seis destinos por unidad usa SENDA 1.0. | [`lattimex/engine/`](lattimex/engine/) |
-| **Servidor y mapas** | API local, base de datos SQLite y red vial generada desde OpenStreetMap. | [`lattimex/server.py`](lattimex/server.py) · [mapas](docs/MAPS.md) |
+| **SENDA5** | Ruteo con capacidad (CVRP). Se usa cuando ninguna guía trae ventana de entrega. | [`native/senda5_core.cpp`](native/senda5_core.cpp) |
+| **SENDA-TW** | Ruteo con ventanas de tiempo duras (VRPTW): puede esperar, nunca entrega fuera de la ventana y vuelve antes del cierre de la jornada. | [`native/senda_tw_core.cpp`](native/senda_tw_core.cpp) · [`engine/ventanas.py`](lattimex/engine/ventanas.py) |
+| **P3L y H4** | Acomodo 3D con peso, apoyo, fragilidad, no apilables y orden de descarga por puerta. H4 es el segundo intento cuando P3L no coloca todo. | [`native/p3l.cpp`](native/p3l.cpp) · [`native/h4.cpp`](native/h4.cpp) |
+| **Servidor y Planner** | API local, SQLite, cuentas por rol, folios, bitácora y la interfaz web. | [`lattimex/server.py`](lattimex/server.py) · [`lattimex/planner_v2/`](lattimex/planner_v2/) |
+| **Herramienta de configuración** | Cuentas, CEDIS, mapa, catálogo, imágenes, correo y modo red. | [`herramientas/`](herramientas/) |
 
-Más detalle en [Arquitectura](docs/ARCHITECTURE.md) y [Planner](docs/PLANNER.md).
+## Resultados
 
-## SENDA5: el núcleo de ruteo
+Medimos cada núcleo contra los solucionadores de referencia en las instancias públicas de la literatura, con el mismo reloj para todos, un hilo y verificación independiente de cada ruta. Los resultados se publican con sus límites.
 
-La versión 1.3.0 integra SENDA5 en el motor `lattimex-engine-1.9.0`. Lo comparamos con seis herramientas en 100 instancias X de CVRPLIB, de 100 a 1,000 clientes, con el mismo reloj para todas.
+### SENDA-TW: ventanas de tiempo
+
+En **60 instancias de Gehring y Homberger** (200 a 1,000 clientes), cinco semillas y **10 segundos** por corrida, con un contrato congelado antes de correr:
+
+| Solucionador | Brecha media contra la mejor conocida | Corridas con solución |
+|---|---:|---:|
+| **SENDA-TW2** (el del Planner) | **0.94 %** | 300/300 |
+| PyVRP 0.14.1 | 3.24 % | 300/300 |
+| HGS-VRPTW | 4.58 % | 296/300 |
+| OR-Tools 9.15 | 71.00 % | 261/300 |
+
+- El contraste principal del contrato, SENDA-TW1 (la configuración de control) contra HGS-VRPTW, dio **3.54 puntos** menos de brecha (IC 97.5 % de −4.38 a −2.74). La ventaja crece con el tamaño. SENDA-TW2 mejora a la de control en 0.10 puntos (IC 97.5 % de −0.18 a −0.02) y por eso es la que usa el Planner.
+- **Límites:** con 200 clientes HGS-VRPTW sigue por delante (≈0.3 puntos). Es un presupuesto corto de 10 s; no afirmamos nada sobre corridas de minutos. VROOM y jsprit no entregaron a tiempo en la mayoría de las instancias grandes.
+
+📘 [Guía de SENDA-TW](paper/guia_senda_tw.pdf) ([English](paper/senda_tw_guide_en.pdf)) · [Datos por tamaño](paper/datos_tw/)
+
+### SENDA5: rutas con capacidad
+
+En las **100 instancias X de CVRPLIB** (100 a 1,000 clientes) a 4 s, SENDA5 resolvió todas con una brecha media de **0.549 %**. La ventaja frente a FILO2, HGS, PyVRP y OR-Tools es estadísticamente significativa; frente a AILS-II no lo es.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/senda5-brecha-oscuro.svg">
-  <img src="docs/img/readme/senda5-brecha-claro.svg" width="100%" alt="Brecha media frente a la mejor solución conocida en 98 instancias comunes: SENDA5 0,534 %, AILS-II 0,581 %, FILO2 0,707 %, HGS 1,694 %, PyVRP 2,210 %, OR-Tools 7,810 % y vecino más cercano 25,105 %.">
+  <img src="docs/img/readme/senda5-brecha-claro.svg" width="100%" alt="Brecha media en 98 instancias comunes: SENDA5 0,534 %, AILS-II 0,581 %, FILO2 0,707 %, HGS 1,694 %, PyVRP 2,210 %, OR-Tools 7,810 %.">
 </picture>
 
-- **SENDA5 resolvió las 100 instancias** con una brecha media de **0,549 %**. El 0,534 % de la gráfica corresponde a las 98 instancias que resolvieron las siete herramientas.
-- La ventaja frente a FILO2, HGS, PyVRP y OR-Tools es estadísticamente significativa (IC95 bootstrap). **Frente a AILS-II no lo es:** SENDA5 obtuvo menor brecha en 54 instancias, empató en 3 y quedó detrás en 43.
-- **Límites:** hubo una corrida por instancia, con un hilo, flota libre y un presupuesto calibrado de 4 s. El algoritmo se desarrolló sobre estas mismas instancias. Los resultados no demuestran mejoras con ventanas de tiempo, flota fija ni acomodo 3D.
+📊 [Resultados completos y límites](docs/SENDA5.md) · [Resumen de la auditoría (JSON)](docs/senda5_auditoria.json)
 
-📊 [Resultados completos, tiempos medidos y límites](docs/SENDA5.md) · [Resumen de la auditoría (JSON)](docs/senda5_auditoria.json) · [Cambios de la versión](CHANGELOG.md)
+## Desde el código
+
+Para Linux, macOS o Windows, o para modificar el motor. **Requisitos:** Python 3.10+ y un compilador de C++ (o `python -m pip install ziglang`).
+
+```bash
+git clone https://github.com/Erick-MF28/lattimex.git && cd lattimex
+python -m pip install -r requirements.txt
+python -m lattimex build                                                   # compila los núcleos
+python -m lattimex map --bbox 20.47,-100.52,20.82,-100.22 --name queretaro  # mapa vial (OpenStreetMap)
+python -m lattimex serve                                                   # Planner en http://127.0.0.1:8765/
+```
+
+En otra terminal, cree la primera cuenta y entre al Planner con ella:
+
+```bash
+python herramientas/implementador.py inicial --usuario administrador --nombre "Su nombre" --datos data
+```
+
+> [!TIP]
+> `python -m lattimex doctor` revisa la instalación y `python -m lattimex app` abre la ventana de inicio sin terminal.
 
 ## Úselo a su manera
 
 | Si quiere… | Use | Más información |
 |---|---|---|
-| Planear la operación diaria con mapa y vista 3D | El **Planner** con el servidor local | [Planner](docs/PLANNER.md) |
-| Conectar su ERP, WMS o TMS | La **API local**: recibe guías y flota y devuelve rutas y acomodo | [API local](docs/API_LOCAL.md) |
-| Resolver solo el ruteo de un archivo de CVRPLIB | `python -m lattimex cvrp instancia.vrp --time 4` | [Protocolo](docs/SENDA5.md#uso-e-integración) |
-| Acomodar solo las cajas de una ruta | `python -m lattimex pack cajas.json` | [Arquitectura](docs/ARCHITECTURE.md) |
-| Generar entregas sintéticas para probar | `python -m lattimex sample --n 300` | |
+| Planear la operación diaria con mapa, ventanas y vista 3D | El **Planner** | [Guía de implementación](docs/GUIA_IMPLEMENTACION.md) |
+| Conectar su ERP, WMS o TMS | La **API local**: recibe guías, ventanas y flota; devuelve rutas, horarios y acomodo | [API local](docs/API_LOCAL.md) |
+| Resolver una instancia de Solomon u Homberger | `python -m lattimex vrptw C101.txt --time 10` | [Guía de SENDA-TW](paper/guia_senda_tw.pdf) |
+| Resolver una instancia de CVRPLIB | `python -m lattimex cvrp X-n101-k25.vrp --time 4` | [SENDA5](docs/SENDA5.md) |
+| Acomodar sólo las cajas de una ruta | `python -m lattimex pack cajas.json` | [Arquitectura](docs/ARCHITECTURE.md) |
 
-<details>
-<summary><b>Ejemplo de solicitud a la API local</b></summary>
-<br>
+## Implementación en su empresa
 
-`POST /api/engine/v1/solve` crea un trabajo de optimización. El punto 0 es el centro de distribución. La respuesta incluye la secuencia de cada ruta, la posición de cada caja y el plan de descarga.
-
-```json
-{
-  "points": [{"lat": 20.5888, "lng": -100.3899}, {"lat": 20.5879, "lng": -100.3819}],
-  "fleet": [{"cargo_cm": [365, 139, 165], "max_weight_kg": 1900, "doors": ["rear"]}],
-  "fleet_count": 1,
-  "packages": [{"id": "QRO-181", "node": 1, "dims_cm": [45, 35, 25], "weight_kg": 6.2}],
-  "constraints": {"support": true, "fragility": false, "lifo": false},
-  "budget_sec": 10
-}
-```
-
-Todas las rutas `/api/*` piden el token de sesión que entrega `GET /api/runtime`. Consulte la [referencia completa](docs/API_LOCAL.md).
-
-</details>
-
-## Implementación en su operación
+El software es gratuito. Si prefiere que lo instalemos y lo dejemos funcionando, ofrecemos **implementación, integración y capacitación**:
 
 | Pregunta | Respuesta |
 |---|---|
-| **¿Dónde quedan los datos?** | En el equipo del cliente. El servidor solo acepta conexiones locales y comprueba el origen y el token de cada solicitud. [Seguridad](docs/SECURITY.md) |
-| **¿Cómo se conecta con nuestro sistema?** | El piloto puede empezar con un CSV exportado del ERP, WMS o TMS. Para una conexión automática se usa la [API local](docs/API_LOCAL.md). Validamos los campos con un archivo de ejemplo. |
-| **¿Se puede vincular con nuestro GPS?** | Para enviar paradas a una plataforma GPS revisamos sus formatos y permisos. El seguimiento en tiempo real se evalúa con el proveedor. |
-| **¿Cómo se cotiza?** | El motor es MIT y gratuito. Para estimar la instalación, la integración y la capacitación, indíquenos sus centros de salida, sus unidades, las entregas de un día típico y los sistemas que desea conectar. |
+| **¿Dónde quedan los datos?** | En sus equipos. El Planner funciona sin internet una vez descargado el mapa. |
+| **¿Cómo se conecta con nuestro sistema?** | Por CSV desde el primer día, o con la [API local](docs/API_LOCAL.md) para una conexión automática. |
+| **¿Funciona en varias computadoras?** | Sí, en la red de la oficina, con una cuenta por persona y roles de planeación, despacho, administración y consulta. |
+| **¿Cómo se cotiza?** | Díganos sus centros de salida, sus unidades, las entregas de un día típico y los sistemas que quiere conectar. |
 
 <p align="center">
 <a href="mailto:contacto@lattimex.com"><b>✉ contacto@lattimex.com</b></a> &nbsp;·&nbsp; <a href="https://lattimex.com"><b>lattimex.com</b></a>
@@ -192,31 +185,30 @@ Todas las rutas `/api/*` piden el token de sesión que entrega `GET /api/runtime
 ## Desarrollo e investigación
 
 ```bash
-python -m unittest discover -s tests/engine                                    # motor completo
+python -m unittest discover -s tests/engine                                    # motor, ventanas y acomodo
 python -m unittest tests.test_senda3 tests.test_senda5 tests.test_local_api -v  # núcleos y API
-python tests/native/test_pack3d_equivalencia.py                                # acomodo 3D
+python -m unittest discover -s tests/planner                                   # registro y bitácora
 python -m lattimex probe                                                       # huella determinista
 ```
 
-- **Métodos y bibliografía:** [notas académicas](docs/ACADEMIC_NOTES.md) y guías educativas de [SENDA](paper/guia_senda.pdf), [SENDA2](paper/guia_senda2.pdf) y [SENDA3](paper/guia_senda3.pdf).
-- **Código:** [núcleos nativos](native/) · [motor](lattimex/engine/) · [servidor](lattimex/server.py) · [pruebas](tests/) · [procedencia del código](AUTHORSHIP.md).
+- **Guías educativas:** [SENDA](paper/guia_senda.pdf), [SENDA2](paper/guia_senda2.pdf), [SENDA3](paper/guia_senda3.pdf) y [SENDA-TW](paper/guia_senda_tw.pdf). Bibliografía en las [notas académicas](docs/ACADEMIC_NOTES.md).
+- **Código:** [núcleos nativos](native/) · [motor](lattimex/engine/) · [servidor](lattimex/server.py) · [Planner](lattimex/planner_v2/) · [pruebas](tests/) · [procedencia del código](AUTHORSHIP.md).
 - **Citar:** use [CITATION.cff](CITATION.cff) o el botón *Cite this repository* de GitHub.
 
 ## Licencias
 
 | Componente | Licencia |
 |---|---|
-| Motor, servidor local y generador de mapas | [MIT](LICENSE). Permite usarlos, modificarlos y distribuirlos, también con fines comerciales, si se conservan los avisos. |
-| LATTIMEX Planner (lattimex.com/planner) | Uso gratuito. No se distribuye en este repositorio. Terceros no pueden redistribuirlo ni explotarlo comercialmente. [Licencia](https://lattimex.com/planner/licencia.html) |
-| Guías educativas (`paper/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Se deben citar la fuente e indicar los cambios. |
+| Planner, motor, servidor, herramienta de configuración y generador de mapas | [MIT](LICENSE). Permite usarlos, modificarlos y distribuirlos, también con fines comerciales, si se conservan los avisos. |
+| Guías educativas (`paper/`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) |
 | Datos de calles | © colaboradores de OpenStreetMap, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) |
 | Marca «LATTIMEX» y logotipo | La licencia MIT no los cubre. Ver [NOTICE](NOTICE). |
 
-Dependencias de terceros: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Bibliotecas y fuentes de terceros (Leaflet, model-viewer, Manrope, JetBrains Mono, Black Ops One y dependencias de Python): [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Apoye el proyecto
 
-El motor es gratuito y de código abierto. Si el motor, las guías o el Planner le resultan útiles, su donación financia el mantenimiento, nuevas ciudades y más material educativo. Para patrocinar una función o una integración, escriba a contacto@lattimex.com.
+LATTIMEX es gratuito y de código abierto. Si el Planner, el motor o las guías le resultan útiles, su donación financia el mantenimiento, nuevas funciones y más material educativo. Para patrocinar una función o una integración, escriba a contacto@lattimex.com.
 
 <p align="center">
 <a href="https://www.paypal.com/donate/?hosted_button_id=ZAAQQDBG2C4ZE"><img src="https://img.shields.io/badge/%E2%99%A5%20Donar%20con%20PayPal-2747d9?style=for-the-badge" alt="Donar a LATTIMEX con PayPal"></a>

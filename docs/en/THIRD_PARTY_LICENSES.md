@@ -54,9 +54,17 @@ if you redistribute the prices.
 
 ## The Planner
 
-The LATTIMEX Planner (lattimex.com/planner) uses [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause)
-from cdnjs and, as background, the standard OpenStreetMap tiles (`tile.openstreetmap.org`), with the
-attribution "© OpenStreetMap contributors" and subject to its
-[tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For intensive use
-(large fleets, many users) a self-hosted tile server or a commercial provider is advisable. The
-Planner is not part of this repository.
+The Planner (`lattimex/planner_v2/`) is distributed under this repository's MIT license and bundles, without a CDN:
+
+| Component | Use | License | Notice |
+|---|---|---|---|
+| [Leaflet](https://leafletjs.com) 1.9.4 | map | BSD-2-Clause | `lattimex/planner_v2/vendor/leaflet/LICENSE` |
+| Google's [`<model-viewer>`](https://modelviewer.dev) 3.5.0, with [three.js](https://threejs.org) 0.163 | 3D models (GLB) of vehicles | Apache-2.0 (three.js: MIT) | `lattimex/planner_v2/vendor/model-viewer/LICENSE-model-viewer.txt` |
+| Manrope, JetBrains Mono and Black Ops One | typography | SIL OFL 1.1 | `lattimex/planner_v2/fuentes/OFL-*.txt` |
+| [anatomy](https://github.com/wheresryan22/anatomy) (`kit/iso-kit.mjs`), adapted | isometric vehicle figures and package shading | MIT | `lattimex/planner_v2/vendor/LICENSE-anatomy.txt` |
+
+**Map background.** With internet, the Planner requests tiles of Esri's *World Street Map* basemap
+(`server.arcgisonline.com`), attributed "Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors".
+The tiles are governed by [Esri's terms](https://www.esri.com/en-us/legal/terms/full-master-agreement); review
+them before intensive commercial use. Without internet, the Planner draws the streets of the local map
+(OpenStreetMap, ODbL). Routes, waybills and other operational data are never sent to that service.

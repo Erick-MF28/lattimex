@@ -95,11 +95,14 @@ def verify(boxes: list[dict], cargo, variant: str, alpha: float = SUPPORT_ALPHA)
             continue
         area = 0.0
         for b in boxes:
-            if b is t or abs(b["z"] + b["h"] - t["z"]) > EPS:
+            contacto = abs(b["z"] + b["h"] - t["z"])
+            if b is t or contacto > (EPS if b.get("stackable", True) else 1e-4):
                 continue
             ox = min(t["x"] + t["l"], b["x"] + b["l"]) - max(t["x"], b["x"])
             oy = min(t["y"] + t["w"], b["y"] + b["w"]) - max(t["y"], b["y"])
             if ox > EPS and oy > EPS:
+                if not b.get("stackable", True):
+                    return "encima-de-no-apilable"
                 area += ox * oy
                 if fra and b.get("fragile") and not t.get("fragile"):
                     return "no-fragil-sobre-fragil"

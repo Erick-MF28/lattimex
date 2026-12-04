@@ -1,86 +1,63 @@
-# Connecting the LATTIMEX Planner
+# Using the Planner
 
 *[Versión en español](../PLANNER.md)*
 
-1. Start the server: `python -m lattimex serve` (listens on `http://127.0.0.1:8765`).
-2. Open **https://lattimex.com/planner** in Chrome, Edge or Firefox.
-3. The first time, Chrome and Edge ask whether lattimex.com may *access other apps and services on
-   this device*. Accept: that is the connection to your local server.
-4. The Planner header shows `● Motor local · <map> · v1.9.0`.
+Since version 2.0 the Planner ships in this repository (`lattimex/planner_v2/`) and is served by the local
+server itself. No external page is needed. The interface is in Spanish.
 
-If the server is off, the Planner shows the installation instructions and connects by itself as soon
-as the server responds. The Planner interface is currently in Spanish.
+- **With the Windows installer:** open **Comercial Planner** from the Start menu; the browser opens
+  `http://127.0.0.1:8770/`. Step by step in the [implementation guide](IMPLEMENTATION_GUIDE.md).
+- **From source:** `python -m lattimex serve` and open `http://127.0.0.1:8765/`. Create the first account with
+  `python herramientas/implementador.py inicial --usuario administrador --nombre "Your name" --datos data`.
+
+Every view asks for a user name and password. Accounts and roles are created with the setup tool
+([`herramientas/LEEME.md`](../../herramientas/LEEME.md), Spanish).
 
 ## Where your data is stored
 
-Everything you capture in the Planner (fleet, drivers, shipments, instances and runs) is stored in
-the data folder of the local server, `data/` inside the repository:
-
-| File | Contents |
+| Installation | Data folder |
 |---|---|
-| `data/lattimex.sqlite3` | Local database: fleet, drivers, instances, shipments, runs and the active operation. |
-| `data/resultados/` | Full result of each run (JSON). |
-| `data/maps/` | Maps built with `python -m lattimex map`. |
+| Windows installer | `%LOCALAPPDATA%\ComercialPlanner\data` |
+| From source | `data/` inside the repository, or another with `--data` or `LATTIMEX_HOME` |
 
-If you close the Planner or turn off the computer, the last operation and its routes are there when
-you come back. Shipments you captured but had not saved as an instance are kept as a draft and
-recovered when you open **Guías**.
+| File | Content |
+|---|---|
+| `lattimex.sqlite3` | Accounts, fleet, drivers, depots, operations, waybills, runs, numbered documents and audit log. |
+| `resultados/` | Full result of each run (JSON). |
+| `maps/` | Road maps built with `python -m lattimex map` or **Preparar mapa**. |
 
-To use another folder, for example one per customer or a shared network folder:
-
-```bash
-python -m lattimex serve --data D:\operations\customer_a
-```
-
-The folder is created if it does not exist; copy `maps/` into it or build the map with
-`python -m lattimex map --data D:\operations\customer_a ...`. You can also set it with the
-`LATTIMEX_HOME` environment variable. The server prints the folder it is using when it starts.
+Back up that folder to back up the whole operation. `python -m lattimex serve --data D:\ops\client_a` uses
+another folder (created if missing; copy `maps/` there or build the map with `--data`).
 
 ## Fuel price
 
-The cost of each route uses the price per liter chosen in **Flota → Combustible** (Fleet → Fuel):
+Each route's cost uses the price per liter chosen in **Flota → Combustible** (Fleet → Fuel):
 
-- **Automatic (CRE).** The local server downloads the public list of current prices from Mexico's
-  Energy Regulatory Commission (CRE) and uses the median of the stations within 25 km of the
-  distribution center of the active operation (if there are fewer than five, the national median).
-  It refreshes itself every 12 hours when the Planner opens, or with *Actualizar ahora* (refresh now).
-  Choose the type: regular gasoline, premium gasoline or diesel.
-- **Manual.** Enter the price your company pays; no lookup is made.
+- **Automatic (CRE).** The server downloads the public list of current prices from Mexico's Energy Regulatory
+  Commission and uses the median of stations within 25 km of the operation's depot (fewer than five: the
+  national median). Refreshed every 12 hours or with *Actualizar ahora*. Mexico only.
+- **Manual.** Type the price your company pays; no lookup is made.
 
-Planning shows the price in use next to the Optimize button. Each run stores the price it was
-computed with, so earlier results do not change if the price changes later.
+Each run stores the price it was computed with, so earlier results do not change.
 
-## Another port
+## Another port and other computers
 
 ```bash
 python -m lattimex serve --port 9000
 ```
 
-In the Planner's connection window, open *Otro puerto* (another port) and enter
-`http://127.0.0.1:9000`. The address is remembered in that browser.
-
-## Using the Planner from another origin
-
-The server only accepts requests from the origin `https://lattimex.com`. For local tests or for a
-deployment with the Planner hosted at another address:
-
-```bash
-python -m lattimex serve --allow-origin http://127.0.0.1:8080
-```
+To use it from other office computers, enable network mode with the setup tool
+(`red --activar --hosts <fixed IP>`). Details and warnings in the [implementation guide](IMPLEMENTATION_GUIDE.md#7-several-computers-optional)
+and in [SECURITY.md](SECURITY.md).
 
 ## Browsers
 
-| Browser | Status |
-|---|---|
-| Chrome, Edge (desktop) | Supported. Asks for local network access permission the first time. |
-| Firefox (desktop) | Supported. |
-| Safari | Not supported yet: it blocks connections from an HTTPS page to `http://127.0.0.1`. |
-| Mobile | Not applicable: the server runs on a desktop computer. |
+Desktop Chrome, Edge and Firefox. Safari has not been tested.
 
 ## What data travels
 
-Between the browser and your local server: everything (fleet, shipments, results), without leaving
-the computer. To lattimex.com: only the download of the Planner files. The Planner page has a
-security policy (CSP) that **prevents** it from connecting to any destination other than
-`127.0.0.1` or `localhost`; you can check it in your browser's developer tools. Leaflet is
-downloaded from cdnjs.cloudflare.com.
+Everything travels between the browser and the local server (fleet, waybills, results), without leaving the
+computer or the office network. When online, the browser requests map background tiles from
+`server.arcgisonline.com` (Esri) and the server downloads, only when you ask, OpenStreetMap streets, public CRE
+prices, or sends recovery e-mails through your SMTP server. Waybills, routes, costs and addresses are not sent
+to any service.

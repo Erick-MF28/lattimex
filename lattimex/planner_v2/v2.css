@@ -1,0 +1,87 @@
+/* Comercial Planner v2.0 · estilos propios de la versión instalable (sobre tokens.css y componentes.css del rediseño) */
+.app{grid-template-rows:minmax(0,1fr)}
+.arranque{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:var(--bg);color:var(--text)}
+.arranque img{width:240px}
+.vacio{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:var(--sp-6)}
+.vacio h2{margin:0;font-size:var(--fs-xl)}
+.vacio p{margin:0;max-width:640px}
+.pasos{list-style:none;margin:0 0 var(--sp-4);padding:0;display:flex;flex-direction:column;gap:8px;max-width:720px}
+.pasos li{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pasos li>.num{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:var(--surface-2);font-weight:700}
+.pasos li.hecho>.num{background:var(--ok-soft);color:var(--ok)}
+.pasos small{display:block;color:var(--text-3);font-size:12px}
+.op-who{position:relative;display:inline-flex;align-items:center;gap:8px}
+.op-mini{display:inline-flex;border-radius:999px;overflow:hidden;flex:none}
+.op-pop{display:none}
+.op-float{position:fixed;z-index:2000;pointer-events:none;display:flex;width:190px;padding:12px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface);
+  box-shadow:0 14px 34px rgba(10,18,34,.22);flex-direction:column;align-items:center;gap:4px;text-align:center}
+.op-float small{color:var(--text-3)}
+.op-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 4px}
+.op-pick{display:flex !important;flex-direction:row !important;align-items:center;gap:10px}
+.note.bad-note{border-left-color:var(--bad);background:var(--bad-soft);color:var(--text)}
+.sin-l{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--text-3);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:6px;vertical-align:-1px}
+.hoja .tbl td{font-size:12.5px}
+@media print{.drawer{position:static;width:auto;border:0}.drawer-back,.drawer-h,.drawer-f{display:none!important}.app{display:none}}
+
+/* ---- 2.0 (24-nov): acceso, imágenes, pins con reloj, rejilla de carga ---- */
+.acceso{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg)}
+.acceso-c{width:min(440px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.acceso-logo{width:min(380px,90%);height:auto;margin-bottom:8px}
+.acceso-c h1{margin:0;font-size:22px}
+.acceso-f{width:100%;display:flex;flex-direction:column;gap:12px;text-align:left;margin-top:12px}
+.acceso-f .btn.primary{justify-content:center}
+.acceso .err{color:var(--bad);min-height:1.2em;margin:0;font-size:13px}
+.acceso .pie{font-size:12px;margin-top:16px}
+.foto{border-radius:50%;object-fit:cover;flex:none;display:inline-block;background:var(--accent-soft)}
+.foto.ini{display:inline-grid;place-items:center;font-weight:700;color:var(--accent);border:1px solid var(--line)}
+b.unidad{font-weight:700}
+.unidad-img img{width:100%;max-height:260px;object-fit:contain}
+.sin-img{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 16px;border:2px dashed var(--line);color:var(--muted);text-align:center;font-size:12px}
+.sin-img svg{width:28px;height:28px}
+.unidad-img figcaption{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:8px}
+.carga-img{cursor:pointer}
+.pin-w{position:relative;display:inline-block}
+.pin-reloj{position:absolute;right:-11px;top:-9px;width:13px;height:13px;color:#111;display:block}
+.pin-reloj svg{width:13px;height:13px;display:block}
+.bx.actual polygon,.bx.actual path{stroke:#ff3b30!important;stroke-width:2.2!important}
+.paso-info{font-size:13px;padding:8px 10px;background:var(--accent-soft);min-height:2.4em}
+.rej{width:100%;height:auto;display:block;background:#fff}
+.hoja-rej{display:grid;grid-template-columns:1fr;gap:12px;margin:8px 0 12px}
+.hoja-rej figure{margin:0}.hoja-rej figcaption{font-size:12px;color:var(--muted);margin-bottom:4px}
+.hoja-cab{list-style:none;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 16px}
+.hoja-cab span{display:block;font-size:11px;color:var(--muted)}
+.hoja-nota{font-size:12px;margin:0 0 6px}
+@media (max-width:700px){.hoja-cab{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acc-th{width:76px;height:48px;display:grid;place-items:center;background:var(--surface-2);color:var(--text-3)}
+.acc-th img{width:100%;height:100%;object-fit:contain}.acc-th svg{width:24px;height:24px}
+@media (max-width:1100px){.acc-th{width:64px;height:40px}}
+.solo-oscuro{display:none}:root[data-theme="dark"] .solo-oscuro{display:block}:root[data-theme="dark"] .solo-claro{display:none}
+
+/* 2.0.2 · paquetes por guía y área del mapa descargado */
+.paq{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--surface)}
+.paq-1{display:grid;grid-template-columns:1.5fr 1.1fr .9fr .7fr;gap:8px}
+.paq-1 label{display:flex;flex-direction:column;gap:3px;min-width:0}.paq-1 input{width:100%;min-width:0}
+.paq-2{margin-top:8px;align-items:center}.paq-2 [data-pdel]{margin-left:auto;color:var(--bad)}
+@media (max-width:560px){.paq-1{grid-template-columns:1fr 1fr}}
+.map-cob{position:absolute;right:12px;bottom:28px;z-index:500;background:var(--surface);border:1px solid var(--line-2);padding:5px 10px;font-size:12px;border-radius:8px;display:flex;gap:6px;align-items:center}
+.map-cob i{display:inline-block;width:18px;height:0;border-top:2px dashed var(--accent)}
+
+/* 2.0.3 · modelo 3D de la unidad (GLB en <model-viewer>) */
+.vis-t{display:flex;gap:4px;margin:-22px 0 6px}
+.vis-t button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--text-2)}
+.vis-t button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.m3d model-viewer{width:100%;height:360px;background:transparent;--poster-color:transparent;outline:none;position:relative}
+/* 2.0.5 · cotas de la caja de carga sobre el modelo (esquinas como hotspots y aristas en un SVG que se redibuja al girar) */
+.m3d-p{width:1px;height:1px;pointer-events:none;opacity:0}
+.m3d-lineas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.m3d-lineas[hidden]{display:none}
+.m3d-lineas line{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:5 4;opacity:.75}
+.m3d-lineas line.c{stroke-width:2;stroke-dasharray:none;opacity:1}
+.m3d-cota{pointer-events:none;font:700 11.5px ui-monospace,Consolas,monospace;color:var(--accent);background:var(--surface);border:1px solid var(--accent);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.m3d-cota[hidden]{display:none}
+.m3d-b .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.m3d-cargando{height:360px;display:grid;place-items:center;font-size:13px}
+.m3d-b{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;margin-top:4px}.m3d-b .muted{margin-left:auto}
+.m3d-f{font-size:12px;margin:6px 0 0}

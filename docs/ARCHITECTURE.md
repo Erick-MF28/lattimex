@@ -1,29 +1,31 @@
 # Arquitectura
 
-La versión 1.3.0 usa el motor `lattimex-engine-1.9.0`, con SENDA5 (`native/senda5_core.cpp`),
-búsqueda local, eliminación de rutas y reloj corregido. [Resultados actuales y límites](SENDA5.md).
+La versión 2.0.11 usa el motor `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
+entrega, SENDA-TW (`native/senda_tw_core.cpp`) con ventanas, y P3L con H4 de respaldo para el acomodo 3D.
+[Resultados de SENDA5](SENDA5.md) · [guía de SENDA-TW](../paper/guia_senda_tw.pdf).
 
 *[English version](en/ARCHITECTURE.md)*
 
-LATTIMEX separa la **interfaz** (el Planner, servido por lattimex.com) del **cómputo y los datos**
-(este repositorio, ejecutado en la computadora del usuario). El servidor de lattimex.com solo entrega
-archivos estáticos; nunca recibe direcciones, pedidos, vehículos ni resultados.
+Desde la versión 2.0, el Planner (`lattimex/planner_v2/`), el cómputo y los datos viven en la computadora del
+usuario: el servidor local entrega la interfaz, pide sesión y guarda todo en SQLite. Ningún servidor de
+LATTIMEX recibe direcciones, pedidos, vehículos ni resultados.
 
 ```text
 Navegador                                   Computadora del usuario (127.0.0.1)
 ─────────                                   ──────────────────────────────────
-lattimex.com/planner  (HTML/JS/CSS)         python -m lattimex serve  → lattimex/server.py
-   │  CSP: connect-src 127.0.0.1 / localhost          │
+Planner (lattimex/planner_v2)               python -m lattimex serve  → lattimex/server.py
+   │  mismo origen: http://127.0.0.1:<puerto>         ├── acceso.py   cuentas, roles y sesiones
+   │                                                  ├── registro.py folios, documentos y bitácora
    │                                                  ├── store.py    SQLite: flota, operarios, guías,
-   └──── fetch + token de sesión ────────────────────►│               instancias y corridas
+   └──── fetch + sesión de usuario ──────────────────►│               instancias y corridas
                                                       ├── network.py  red vial: ubicar entregas,
                                                       │               matriz de caminos mínimos, geometrías
                                                       └── Engine      hilo de trabajo (uno a la vez)
                                                             │
                                                             ├── map_preparation.py  matriz vial del trabajo
                                                             └── engine_runtime.solve()
-                                                                  ├── ruteo SENDA5 (native/senda5_core.cpp; SENDA 1.0.0 con rutas cortas)
-                                                                  ├── acomodo 3D P3L (native/p3l.cpp) + verificador estricto
+                                                                  ├── ruteo SENDA5 (native/senda5_core.cpp) o SENDA-TW con ventanas (engine/ventanas.py)
+                                                                  ├── acomodo 3D P3L (native/p3l.cpp), H4 de respaldo (native/h4.cpp) + verificador estricto
                                                                   ├── R3L (sólo fleet_mode=up_to, instancias pequeñas)
                                                                   ├── mediación con flota fija
                                                                   ├── plan de descarga por puertas

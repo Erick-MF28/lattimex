@@ -50,7 +50,7 @@ class Problem:
 
     def _items(self, route):
         rank = {c: p + 1 for p, c in enumerate(route)}
-        return [{"id": it["id"], "dims": it["dims"], "rank": rank[c], "fragile": it["fragile"]}
+        return [{"id": it["id"], "dims": it["dims"], "rank": rank[c], "fragile": it["fragile"], "stackable": it.get("stackable", True)}
                 for c in route for it in self.items[c]]
 
     def _key(self, route):
@@ -68,6 +68,10 @@ class Problem:
                                      time_ms=self.fast_ms, seed=self.seed + len(route))
         else:
             ok, pl = p3l_packer.pack(items, self.cargo, self.variant, time_ms=self.strong_ms, seed=self.seed + len(route))
+        if ok and any(not item["stackable"] for item in items):
+            by_id = {item["id"]: item for item in items}
+            boxes = [dict(by_id[box["id"]], **box) for box in pl]
+            ok = p3l_packer.verify(boxes, self.cargo, self.variant) is None
         self.stats["pack_sec"] += time.perf_counter() - t0
         return ok, pl
 

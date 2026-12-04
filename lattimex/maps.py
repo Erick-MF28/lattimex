@@ -144,15 +144,27 @@ def build_map(source: Path, name: str, out_dir: Path) -> dict:
              "classes": ["autopista", "principal", "secundaria", "local"], "layers": layers}
     rpath.write_text(json.dumps(roads, separators=(",", ":")), encoding="utf-8")
     meta = {"name": name, "source": source.name, "built": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "crs": GRAPH_CRS, "nodes": graph.number_of_nodes(), "edges": graph.number_of_edges(),
+            "crs": GRAPH_CRS, "bbox": [min(lats), min(lons), max(lats), max(lons)],
+            "nodes": graph.number_of_nodes(), "edges": graph.number_of_edges(),
             "roads_bytes": rpath.stat().st_size, "attribution": ATTRIBUTION,
             "graph_sha256": hashlib.sha256(gpath.read_bytes()).hexdigest()}
     (out_dir / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return meta
 
 
-def download_osm(bbox: tuple[float, float, float, float], target: Path,
-                 endpoint: str = "https://overpass-api.de/api/interpreter") -> Path:
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
+
+
+def _aviso_overpass(path: Path) -> str | None:
+    """Texto del <remark> con que Overpass avisa que cortó la consulta (tiempo o memoria), o None."""
+    with path.open("rb") as fh:
+        fh.seek(max(0, path.stat().st_size - 4096))
+        cola = fh.read().decode("utf-8", "replace")
+    i = cola.find("<remark>")
+    return cola[i + 8:cola.find("</remark>", i)].strip() or "consulta interrumpida" if i >= 0 else None
+
+
+def download_osm(bbox: tuple[float, float, float, float], target: Path, endpoint: str | None = None) -> Path:
     """Descarga UNA vez las vías de un rectángulo (sur, oeste, norte, este) desde Overpass.
 
     Respete la política de uso de Overpass: una descarga por ciudad, no en cada arranque.
@@ -161,11 +173,24 @@ def download_osm(bbox: tuple[float, float, float, float], target: Path,
     s, w, n, e = bbox
     if (n - s) * (e - w) > 1.0:
         raise ValueError("Rectángulo demasiado grande para Overpass; use un extracto .pbf")
-    query = f'[out:xml][timeout:180];way["highway"]({s},{w},{n},{e});(._;>;);out body;'
+    query = f'[out:xml][timeout:600];way["highway"]({s},{w},{n},{e});(._;>;);out body;'
     data = urllib.parse.urlencode({"data": query}).encode()
-    req = urllib.request.Request(endpoint, data=data, headers={"User-Agent": "LATTIMEX map builder"})
     target.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(req, timeout=300) as resp, target.open("wb") as fh:
-        while chunk := resp.read(1 << 20):
-            fh.write(chunk)
-    return target
+    errores = []
+    for url in ((endpoint,) if endpoint else OVERPASS):      # si el servidor principal está saturado, se usa el espejo
+        req = urllib.request.Request(url, data=data, headers={"User-Agent": "LATTIMEX map builder"})
+        try:
+            parcial = target.with_suffix(".parcial")
+            with urllib.request.urlopen(req, timeout=900) as resp, parcial.open("wb") as fh:
+                while chunk := resp.read(1 << 20):
+                    fh.write(chunk)
+            aviso = _aviso_overpass(parcial)
+            if aviso:                     # Overpass responde 200 pero corta la consulta y lo dice en <remark>
+                errores.append(f"{urllib.parse.urlparse(url).netloc}: {aviso}")
+                continue
+            parcial.replace(target)
+            return target
+        except OSError as exc:            # URLError, HTTPError y tiempo agotado
+            errores.append(f"{urllib.parse.urlparse(url).netloc}: {exc}")
+    raise ConnectionError("No se pudo descargar el mapa de OpenStreetMap (" + "; ".join(errores) +
+                          "). Revise la conexión a internet o intente en unos minutos.")

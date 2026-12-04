@@ -132,6 +132,21 @@ def cmd_cvrp(args):
     sys.exit(0 if res["verified"] else 1)
 
 
+def cmd_vrptw(args):
+    """SENDA-TW solo sobre una instancia de Solomon o Gehring-Homberger (paper/guia_senda_tw.pdf)."""
+    from . import vrptw  # noqa: PLC0415
+    res = vrptw.solve(vrptw.read_solomon(args.instance), time_sec=args.time, seed=args.seed)
+    if args.sol and res["verified"]:
+        vrptw.write_solution(args.sol, res)
+    resumen = {k: res[k] for k in ("instance", "core", "seed", "time_sec", "verified", "vehicles", "cost", "wall_sec")}
+    if res["errors"]:
+        resumen["errors"] = res["errors"]
+    if args.bks:
+        resumen["gap_pct"] = round(100 * (res["cost"] / args.bks - 1), 4) if res["verified"] else None
+    print(json.dumps(resumen, ensure_ascii=False))
+    sys.exit(0 if res["verified"] else 1)
+
+
 def cmd_pack(args):
     """Acomodador P3L solo: una ruta, un contenedor (paper/guia_senda2.pdf, sección 3).
 
@@ -219,6 +234,12 @@ def main(argv=None):
     cv.add_argument("--sol", help="escribe la solución en formato CVRPLIB")
     cv.add_argument("--bks", type=float, help="mejor solución conocida, para imprimir el gap")
     cv.set_defaults(fn=cmd_cvrp)
+    tw = sub.add_parser("vrptw", help="SENDA-TW solo sobre una instancia de Solomon u Homberger (.txt)")
+    tw.add_argument("instance"); tw.add_argument("--time", type=float, default=10.0, help="segundos de pared")
+    tw.add_argument("--seed", type=int, default=1)
+    tw.add_argument("--sol", help="escribe las rutas y el costo")
+    tw.add_argument("--bks", type=float, help="mejor solución conocida, para imprimir el gap")
+    tw.set_defaults(fn=cmd_vrptw)
     pk = sub.add_parser("pack", help="acomodador 3D solo (P3L) para una ruta en JSON")
     pk.add_argument("file"); pk.add_argument("--time-ms", type=float, default=50.0); pk.add_argument("--seed", type=int, default=1)
     pk.set_defaults(fn=cmd_pack)

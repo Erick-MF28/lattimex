@@ -1,0 +1,3 @@
+nombre,placa,marca,modelo,anio,largo_cm,ancho_cm,alto_cm,capacidad_pct,carga_kg,km_por_litro,puertas,seguro_anual,amortizacion_mensual,mantenimiento_km,combustible
+Van 01,ABC-123-A,Renault,Master L3H2,2024,373,176,189,90,1500,7.5,trasera lateral_der,18000,9000,0.9,diesel
+Van 02,ABC-124-A,Nissan,Urvan Panel,2023,339,173,164,90,1300,8.1,trasera lateral_der,15000,7500,0.8,regular

@@ -32,9 +32,13 @@ CORE3_LIB = NATIVE_DIR / f"libsenda3{SUFFIX}"
 CORE5_LIB = NATIVE_DIR / f"libsenda5{SUFFIX}"
 PACK_LIB = NATIVE_DIR / f"liblattimex_pack3d{SUFFIX}"
 P3L_LIB = NATIVE_DIR / f"liblattimex_p3l{SUFFIX}"
+# Comercial Planner v2.0: núcleo con ventanas de tiempo (SENDA-TW2) y empacador H4.
+TW_LIB = NATIVE_DIR / f"libsenda_tw{SUFFIX}"
+H4_LIB = NATIVE_DIR / f"liblattimex_h4{SUFFIX}"
 TARGETS = ((NATIVE_SRC / "senda5_core.cpp", CORE5_LIB), (NATIVE_SRC / "senda3_core.cpp", CORE3_LIB), (NATIVE_SRC / "senda2_core.cpp", CORE2_LIB),
            (NATIVE_SRC / "senda_core.cpp", CORE_LIB),
-           (NATIVE_SRC / "pack3d.cpp", PACK_LIB), (NATIVE_SRC / "p3l.cpp", P3L_LIB))
+           (NATIVE_SRC / "pack3d.cpp", PACK_LIB), (NATIVE_SRC / "p3l.cpp", P3L_LIB),
+           (NATIVE_SRC / "senda_tw_core.cpp", TW_LIB), (NATIVE_SRC / "h4.cpp", H4_LIB))
 
 
 def _compiler() -> list[str]:
@@ -102,6 +106,10 @@ def configure() -> None:
         os.environ.setdefault("LATTIMEX_PACK3D", str(PACK_LIB))
     if P3L_LIB.exists():
         os.environ.setdefault("LATTIMEX_P3L", str(P3L_LIB))
+    if TW_LIB.exists():
+        os.environ.setdefault("LATTIMEX_TW", str(TW_LIB))
+    if H4_LIB.exists():
+        os.environ.setdefault("LATTIMEX_H4", str(H4_LIB))
 
 
 def status() -> dict:
@@ -114,4 +122,6 @@ def status() -> dict:
         "core_1_0": str(CORE_LIB) if CORE_LIB.exists() else None,
         "p3l": str(P3L_LIB) if P3L_LIB.exists() else None,
         "pack3d": str(PACK_LIB) if PACK_LIB.exists() else None,
+        "ventanas": str(TW_LIB) if TW_LIB.exists() else None,
+        "h4": str(H4_LIB) if H4_LIB.exists() else None,
     }
