@@ -52,7 +52,7 @@ def cmd_map(args):
 
 def cmd_serve(args):
     from .server import serve, DEFAULT_ORIGINS
-    # --allow-origin agrega orígenes (p. ej. una copia local del Planner); lattimex.com sigue permitido.
+    # --allow-origin agrega orígenes (p. ej. una interfaz propia servida en otra dirección).
     origins = DEFAULT_ORIGINS + tuple(o for o in (args.allow_origin or []) if o.rstrip("/") not in DEFAULT_ORIGINS)
     server = serve(DATA, args.port, args.map, origins)
     try:
@@ -119,7 +119,7 @@ def cmd_cvrp(args):
     """SENDA5 (o SENDA3, SENDA2, SENDA) solo sobre una instancia de CVRPLIB (docs/SENDA5.md)."""
     from . import cvrp  # noqa: PLC0415
     inst = cvrp.read_cvrplib(args.instance)
-    res = cvrp.solve(inst, time_sec=args.time, seed=args.seed, fleet=args.fleet, router=args.router)
+    res = cvrp.solve(inst, time_sec=args.time, seed=args.seed, fleet=args.fleet, router=args.router, puro=args.puro)
     if args.sol and res["verified"]:
         cvrp.write_solution(args.sol, res)
     resumen = {k: res[k] for k in ("instance", "router", "fleet", "seed", "time_sec", "verified", "cost", "wall_sec")}
@@ -148,22 +148,25 @@ def cmd_vrptw(args):
 
 
 def cmd_pack(args):
-    """Acomodador P3L solo: una ruta, un contenedor (paper/guia_senda2.pdf, sección 3).
+    """Acomodador P3L (o H4) solo: una ruta, un contenedor (paper/guia_senda2.pdf, sección 3).
 
     Entrada JSON: {"cargo_cm": [L, W, H], "constraints": {"support", "fragility", "lifo"},
     "items": [{"id", "dims_cm": [l, w, h], "stop": 1 = primera entrega, "fragile"}]}."""
     native.configure()
     import engine_runtime as er  # noqa: PLC0415
     import p3l_packer  # noqa: PLC0415
+    empacador = p3l_packer
+    if args.empacador == "h4":
+        import h4_packer as empacador  # noqa: PLC0415
     data = json.loads(Path(args.file).read_text(encoding="utf-8"))
     variant = er._variant(data.get("constraints") or {})
     items = [{"id": str(it["id"]), "dims": [float(d) for d in it["dims_cm"]], "rank": int(it.get("stop", 1)),
               "fragile": bool(it.get("fragile", False))} for it in data["items"]]
-    ok, pl = p3l_packer.pack(items, data["cargo_cm"], variant, time_ms=args.time_ms, seed=args.seed)
+    ok, pl = empacador.pack(items, data["cargo_cm"], variant, time_ms=args.time_ms, seed=args.seed)
     by = {it["id"]: it for it in items}
     motivo = p3l_packer.verify([{**b, "rank": by[b["id"]]["rank"], "fragile": by[b["id"]]["fragile"]} for b in pl],
                                data["cargo_cm"], variant)
-    print(json.dumps({"variant": variant, "all_placed": ok, "placed": len(pl), "items": len(items),
+    print(json.dumps({"packer": args.empacador, "variant": variant, "all_placed": ok, "placed": len(pl), "items": len(items),
                       "verified": motivo is None, "reason": motivo,
                       "placements": [{"id": b["id"], "x": b["x"], "y": b["y"], "z": b["z"],
                                       "length_cm": b["l"], "width_cm": b["w"], "height_cm": b["h"]} for b in pl]},
@@ -219,7 +222,7 @@ def main(argv=None):
     s = sub.add_parser("serve", parents=[datos], help="servidor local para el Planner")
     s.add_argument("--port", type=int, default=8765); s.add_argument("--map")
     s.add_argument("--allow-origin", action="append",
-                   help="origen adicional del Planner (por defecto https://lattimex.com)")
+                   help="origen adicional permitido (además del Planner servido por este servidor)")
     s.set_defaults(fn=cmd_serve)
     sub.add_parser("doctor", parents=[datos], help="revisa la instalación").set_defaults(fn=cmd_doctor)
     sub.add_parser("app", help="ventana de inicio: servidor, mapa y Planner sin terminal").set_defaults(fn=cmd_app)
@@ -231,6 +234,8 @@ def main(argv=None):
     cv.add_argument("--fleet", choices=["free", "fixed"], default="free", help="fixed: a lo sumo k rutas (-kNN)")
     cv.add_argument("--router", choices=["senda5", "senda3", "senda2", "senda"], default="senda5",
                     help="senda5 = núcleo actual; senda3 = 1.2.0; senda2 = 1.1.0; senda = 1.0.0")
+    cv.add_argument("--puro", action="store_true",
+                    help="senda5 o senda3 sin el selector por tamaño (bajo 125 nodos no pasa a senda2)")
     cv.add_argument("--sol", help="escribe la solución en formato CVRPLIB")
     cv.add_argument("--bks", type=float, help="mejor solución conocida, para imprimir el gap")
     cv.set_defaults(fn=cmd_cvrp)
@@ -240,7 +245,8 @@ def main(argv=None):
     tw.add_argument("--sol", help="escribe las rutas y el costo")
     tw.add_argument("--bks", type=float, help="mejor solución conocida, para imprimir el gap")
     tw.set_defaults(fn=cmd_vrptw)
-    pk = sub.add_parser("pack", help="acomodador 3D solo (P3L) para una ruta en JSON")
+    pk = sub.add_parser("pack", help="acomodador 3D solo (P3L o H4) para una ruta en JSON")
+    pk.add_argument("--empacador", choices=["p3l", "h4"], default="p3l", help="p3l (predeterminado) o h4")
     pk.add_argument("file"); pk.add_argument("--time-ms", type=float, default=50.0); pk.add_argument("--seed", type=int, default=1)
     pk.set_defaults(fn=cmd_pack)
     sa = sub.add_parser("sample", parents=[datos], help="entregas sintéticas para probar")

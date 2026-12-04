@@ -28,9 +28,12 @@ cualquier sistema) y se usa desde el navegador, con el motor `lattimex-engine-2.
   Gehring-Homberger, con verificación independiente de las rutas.
 - **Instalador de Windows** `ComercialPlanner-2.0.11-setup.exe` (`packaging/windows/build_comercial.ps1`);
   reemplaza al instalador anterior de la ventana de inicio.
-- **Compatibilidad:** el servidor local ahora sirve el Planner en su propia dirección y todas las rutas de
-  la API piden una sesión de usuario. La interfaz web de lattimex.com/planner no tiene inicio de sesión, así
-  que no está adaptada a esta versión; para ella siga usando la 1.3.0. Los contratos `pen3q.*` se conservan.
+- **Se retira el Planner web** de lattimex.com/planner: el servidor local sirve el Planner en su propia
+  dirección, todas las rutas de la API piden una sesión de usuario y `https://lattimex.com` deja de ser un
+  origen permitido por omisión (`--allow-origin` sigue disponible). Los contratos `pen3q.*` se conservan.
+- **Algoritmos para estudio** ([docs/ALGORITMOS.md](docs/ALGORITMOS.md)): `cvrp --puro` corre SENDA5 o SENDA3
+  sin el selector por tamaño y `pack --empacador h4` corre H4 solo; los ocho núcleos se compilan y prueban
+  por separado.
 
 ## 1.3.0 — 17 de noviembre de 2026
 

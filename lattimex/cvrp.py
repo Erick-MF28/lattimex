@@ -252,9 +252,10 @@ def _trayectoria_senda3(inst: Instance, time_sec: float, seed: int, fleet: str, 
             "wall_sec": round(time.perf_counter() - started, 3)}
 
 
-def _solve_senda3(inst: Instance, time_sec: float, seed: int, fleet: str, router: str = "senda3") -> dict:
+def _solve_senda3(inst: Instance, time_sec: float, seed: int, fleet: str, router: str = "senda3",
+                  puro: bool = False) -> dict:
     started = time.perf_counter()
-    if len(inst.customers) + 1 >= SENDA3_UMBRAL:
+    if puro or len(inst.customers) + 1 >= SENDA3_UMBRAL:
         res, core = _trayectoria_senda3(inst, time_sec, seed, fleet, router), "s5" if router == "senda5" else "s3"
     else:
         res, core = solve(inst, time_sec=time_sec, seed=seed, fleet=fleet, router="senda2"), "senda2"
@@ -270,11 +271,14 @@ def _solve_senda3(inst: Instance, time_sec: float, seed: int, fleet: str, router
     return res
 
 
-def solve(inst: Instance, time_sec: float = 4.0, seed: int = 1, fleet: str = "free", router: str = "senda5") -> dict:
+def solve(inst: Instance, time_sec: float = 4.0, seed: int = 1, fleet: str = "free", router: str = "senda5",
+          puro: bool = False) -> dict:
     """Resuelve una instancia. fleet = 'free' (rutas ilimitadas) o 'fixed' (a lo sumo k rutas).
-    router = 'senda5' (1.3.0, por omisión), 'senda3' (1.2.0), 'senda2' (1.1.0) o 'senda' (1.0.0)."""
+    router = 'senda5' (1.3.0, por omisión), 'senda3' (1.2.0), 'senda2' (1.1.0) o 'senda' (1.0.0).
+    puro = True corre el bucle de SENDA5 o SENDA3 en cualquier tamaño, sin el selector que pasa a SENDA2
+    las instancias de menos de SENDA3_UMBRAL nodos (para estudiar cada algoritmo por separado)."""
     if router in ("senda3", "senda5"):
-        return _solve_senda3(inst, time_sec, seed, fleet, router)
+        return _solve_senda3(inst, time_sec, seed, fleet, router, puro)
     started = time.perf_counter()
     fn = _lib(router)
     size = max([inst.depot, *inst.customers]) + 1

@@ -23,10 +23,11 @@ To build from source instead, see [Windows packaging](../../packaging/windows/RE
 ## 1. Install the Planner
 
 1. Sign in to Windows with the account of the person who will use the Planner. Installation is per Windows user.
-2. Run `ComercialPlanner-2.0.11-setup.exe`. The installer is not signed; if Windows shows "Windows protected your PC", click **More info → Run anyway**.
-3. Open **Comercial Planner** from the Start menu. A small window starts the local engine.
-4. **Map:** choose your city or adjust the box and click **Preparar mapa** (Prepare map). It takes a few minutes and is done once. Streets come from OpenStreetMap.
-5. The browser opens `http://127.0.0.1:8770/` and says "Este equipo todavía no está configurado" (this computer is not configured yet). That is expected: there are no accounts yet.
+2. Check the download: in PowerShell, `Get-FileHash .\ComercialPlanner-2.0.11-setup.exe` must give the SHA-256 hash published on the release page. If it does not match, do not install it.
+3. Run `ComercialPlanner-2.0.11-setup.exe`. The installer has no digital signature; if Windows shows "Windows protected your PC", click **More info → Run anyway**.
+4. Open **Comercial Planner** from the Start menu. A small window starts the local engine.
+5. **Map:** choose your city or adjust the box and click **Preparar mapa** (Prepare map). It takes a few minutes and is done once. Streets come from OpenStreetMap.
+6. The browser opens `http://127.0.0.1:8770/` and says "Este equipo todavía no está configurado" (this computer is not configured yet). That is expected: there are no accounts yet.
 
 **To upgrade** from an earlier version, close Comercial Planner and run the new installer with the same Windows account. Your operations are kept.
 

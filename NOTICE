@@ -19,8 +19,6 @@ Código incorporado de terceros:
     Ver THIRD_PARTY_LICENSES.md para las dependencias y sus condiciones.
 
 No forman parte de este repositorio ni de la licencia MIT:
-  * La interfaz web publicada en https://lattimex.com/planner, que es distinta del Planner de
-    este repositorio. Ver https://lattimex.com/planner/licencia.html
   * La marca "LATTIMEX" y su logotipo. La licencia MIT permite usar y modificar el código, pero
     no autoriza a presentar productos o servicios con el nombre o el logotipo de LATTIMEX.
     El logotipo, el símbolo y el ícono incluidos en lattimex/assets/, lattimex/planner_v2/marca/
@@ -61,8 +59,6 @@ Incorporated third-party code:
     See THIRD_PARTY_LICENSES.md for dependencies and their terms.
 
 Not part of this repository or of the MIT license:
-  * The web interface published at https://lattimex.com/planner, which is separate from the
-    Planner in this repository. See https://lattimex.com/planner/licencia.html
   * The "LATTIMEX" name and logo. The MIT license allows using and modifying the code, but does
     not authorize presenting products or services under the LATTIMEX name or logo.
     The logo, symbol and icon included in lattimex/assets/, lattimex/planner_v2/marca/ and

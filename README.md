@@ -20,9 +20,9 @@ y la **investigación** que lo respalda. Todo con licencia MIT.
 
 <br>
 
-<p align="center"><img src="docs/img/planner2/rutas-mapa.webp" width="100%" alt="Comercial Planner, vista de Optimización: seis rutas sobre la red vial de Monterrey, cada una con su unidad, operario, entregas, kilómetros, costo y ocupación."></p>
+<p align="center"><img src="docs/img/planner2/rutas-mapa.webp" width="100%" alt="Comercial Planner, vista de Optimización: seis rutas sobre la red vial de Monterrey, cada una con su unidad, operario, entregas, costo y ocupación."></p>
 
-<p align="center"><sub>Comercial Planner 2.0 con datos de demostración: 160 guías ficticias en Monterrey, tres estaquitas y tres Hino, con ventanas de entrega. Mapa © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>.</sub></p>
+<p align="center"><sub>Comercial Planner 2.0 con datos de demostración: 160 guías ficticias en Monterrey, tres estaquitas y tres Hino, con ventanas de entrega. Teselas © Esri; calles © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>.</sub></p>
 
 ## Qué hay en este repositorio
 
@@ -40,8 +40,8 @@ Núcleos en C++: <b>SENDA5</b> para rutas con capacidad, <b>SENDA-TW</b> para ve
 </td>
 <td width="33%" valign="top">
 <h4>📚 La investigación</h4>
-Guías educativas que explican cada algoritmo, cómo se midió contra los solucionadores de referencia y dónde no gana. Datos, protocolos y pruebas para reproducir los resultados.
-<br><br><a href="paper/guia_senda_tw.pdf">Guía de SENDA-TW</a> · <a href="docs/SENDA5.md">Resultados de SENDA5</a>
+Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que explican cómo funcionan, cómo se midieron contra los solucionadores de referencia y dónde no ganan.
+<br><br><a href="docs/ALGORITMOS.md">Algoritmos para estudio</a> · <a href="paper/guia_senda_tw.pdf">Guía de SENDA-TW</a>
 </td>
 </tr>
 </table>
@@ -58,7 +58,11 @@ Guías educativas que explican cada algoritmo, cómo se midió contra los soluci
 .\implementador.exe --login administrador catalogo --vehiculos vehiculos.csv --operarios operarios.csv
 ```
 
-La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador aún no está firmado: Windows puede pedir **Más información → Ejecutar de todas formas**.
+La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador no tiene firma digital, así que Windows puede pedir **Más información → Ejecutar de todas formas**. Antes de instalar, compruebe que la descarga es la publicada: la huella SHA-256 de cada archivo aparece en la página de la versión.
+
+```powershell
+Get-FileHash .\ComercialPlanner-2.0.11-setup.exe -Algorithm SHA256
+```
 
 > [!NOTE]
 > Los datos se quedan en `%LOCALAPPDATA%\ComercialPlanner`. El Planner no envía los datos de su operación a internet. Con conexión, descarga una vez las calles de su ciudad y el fondo del mapa (teselas de Esri); si usted lo activa, consulta los precios públicos de combustible o envía correos para recuperar contraseñas. Sin internet sigue funcionando con las calles locales.
@@ -68,7 +72,7 @@ La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, lo
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/img/planner2/flota-3d.webp" width="100%" alt="Flota: la ficha de una Hino con su caja de carga de 600 × 240 × 220 cm dibujada sobre el modelo 3D de la unidad.">
+<img src="docs/img/planner2/flota-3d.webp" width="100%" alt="Flota: la ficha de una Nissan NP300 de estacas con su caja de carga de 250 × 185 × 150 cm dibujada sobre el modelo 3D de la unidad.">
 <p><b>1 · Su flota con medidas reales.</b> Cada unidad con su caja de carga, capacidad, puertas, rendimiento, combustible y costos. Si tiene un modelo 3D de la unidad (GLB), se muestra girable.</p>
 </td>
 <td width="50%" valign="top">
@@ -78,7 +82,7 @@ La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, lo
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/img/planner2/acomodo-3d.webp" width="100%" alt="Carga y despacho: acomodo 3D verificado de 153 cajas en una Hino, con la lista de descarga por parada.">
+<img src="docs/img/planner2/acomodo-3d.webp" width="100%" alt="Carga y despacho: acomodo 3D verificado de 148 cajas en una Hino, con la lista de descarga por parada.">
 <p><b>3 · Acomodo 3D verificado.</b> Cada caja en su lugar, respetando peso, apoyo, fragilidad, paquetes no apilables y el orden de descarga por la puerta. Se recorre caja por caja.</p>
 </td>
 <td width="50%" valign="top">
@@ -136,6 +140,18 @@ En las **100 instancias X de CVRPLIB** (100 a 1,000 clientes) a 4 s, SENDA5 reso
 
 📊 [Resultados completos y límites](docs/SENDA5.md) · [Resumen de la auditoría (JSON)](docs/senda5_auditoria.json)
 
+## Algoritmos para estudio
+
+El repositorio conserva **todos los algoritmos puros**, no sólo los que usa el Planner: SENDA, SENDA2, SENDA3, SENDA5 y SENDA-TW para ruteo, y puntos extremos, P3L y H4 para el acomodo 3D. Cada uno está en un solo archivo de C++ sin dependencias, con una cabecera que explica qué cambió frente al anterior, y se puede correr por separado sobre instancias de la literatura:
+
+```bash
+python -m lattimex cvrp X-n101-k25.vrp --router senda3 --puro   # SENDA3 tal cual, sin el selector por tamaño
+python -m lattimex vrptw C101.txt --time 10                       # SENDA-TW
+python -m lattimex pack cajas.json --empacador h4                 # H4 sobre una ruta
+```
+
+📖 [Mapa de algoritmos, fuentes y guías](docs/ALGORITMOS.md)
+
 ## Desde el código
 
 Para Linux, macOS o Windows, o para modificar el motor. **Requisitos:** Python 3.10+ y un compilador de C++ (o `python -m pip install ziglang`).
@@ -165,6 +181,7 @@ python herramientas/implementador.py inicial --usuario administrador --nombre "S
 | Conectar su ERP, WMS o TMS | La **API local**: recibe guías, ventanas y flota; devuelve rutas, horarios y acomodo | [API local](docs/API_LOCAL.md) |
 | Resolver una instancia de Solomon u Homberger | `python -m lattimex vrptw C101.txt --time 10` | [Guía de SENDA-TW](paper/guia_senda_tw.pdf) |
 | Resolver una instancia de CVRPLIB | `python -m lattimex cvrp X-n101-k25.vrp --time 4` | [SENDA5](docs/SENDA5.md) |
+| Estudiar o comparar los algoritmos | `--router senda` … `senda5`, `--puro`, `--empacador h4` | [Algoritmos para estudio](docs/ALGORITMOS.md) |
 | Acomodar sólo las cajas de una ruta | `python -m lattimex pack cajas.json` | [Arquitectura](docs/ARCHITECTURE.md) |
 
 ## Implementación en su empresa
@@ -192,7 +209,7 @@ python -m lattimex probe                                                       #
 ```
 
 - **Guías educativas:** [SENDA](paper/guia_senda.pdf), [SENDA2](paper/guia_senda2.pdf), [SENDA3](paper/guia_senda3.pdf) y [SENDA-TW](paper/guia_senda_tw.pdf). Bibliografía en las [notas académicas](docs/ACADEMIC_NOTES.md).
-- **Código:** [núcleos nativos](native/) · [motor](lattimex/engine/) · [servidor](lattimex/server.py) · [Planner](lattimex/planner_v2/) · [pruebas](tests/) · [procedencia del código](AUTHORSHIP.md).
+- **Código:** [algoritmos para estudio](docs/ALGORITMOS.md) · [núcleos nativos](native/) · [motor](lattimex/engine/) · [servidor](lattimex/server.py) · [Planner](lattimex/planner_v2/) · [pruebas](tests/) · [procedencia del código](AUTHORSHIP.md).
 - **Citar:** use [CITATION.cff](CITATION.cff) o el botón *Cite this repository* de GitHub.
 
 ## Licencias

@@ -1,14 +1,14 @@
 # Copyright (c) 2026 LATTIMEX. Licencia MIT (ver LICENSE).
 """Servidor local de LATTIMEX.
 
-Escucha solo en 127.0.0.1. Comercial Planner v2.0: además entrega el Planner (lattimex/planner_v2) en la misma
-dirección, así que no depende de lattimex.com; sigue atendiendo al Planner publicado si se usa.
+Escucha solo en 127.0.0.1 (o en la red local, en modo red). Desde la versión 2.0 entrega el Planner
+(lattimex/planner_v2) en la misma dirección; no depende de ningún sitio externo.
 El Planner es solo la interfaz: la base de datos, el mapa y el motor viven en esta
 computadora y ningún dato de la operación se envía a LATTIMEX.
 
 Seguridad (ver docs/SECURITY.md):
   * Host debe ser 127.0.0.1:<puerto> o localhost:<puerto> (evita DNS rebinding).
-  * Origin debe estar en la lista permitida (por defecto https://lattimex.com).
+  * Origin debe ser el del propio Planner (o uno agregado con --allow-origin).
   * Cada petición lleva un token de sesión que cambia en cada arranque.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ from .acceso import Acceso, ROLES
 import base64
 
 DEFAULT_PORT = 8765
-DEFAULT_ORIGINS = ("https://lattimex.com", "https://www.lattimex.com")
+DEFAULT_ORIGINS: tuple[str, ...] = ()   # el Planner web de lattimex.com se retiró en la 2.0
 MAX_BODY_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_BYTES = 22 * 1024 * 1024          # /imagen, /foto y /modelo3d: el archivo viaja en base64 (+33 %)
 MAX_NODES = 1000
@@ -943,5 +943,5 @@ def serve(data_dir: Path, port: int = DEFAULT_PORT, map_name: str | None = None,
     print(f"LATTIMEX local {__version__} · motor {ENGINE_VERSION} · core {Handler.engine.runtime.CORE_SHA}")
     print(f"Escuchando en http://127.0.0.1:{server.server_address[1]}  ·  origenes: {', '.join(Handler.origins)}")
     print(f"Planner: http://127.0.0.1:{server.server_address[1]}/" if PLANNER_DIR.exists()
-          else "Abra https://lattimex.com/planner en Chrome, Edge o Firefox.")
+          else "No se encontró el Planner (lattimex/planner_v2).")
     return server

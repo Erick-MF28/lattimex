@@ -27,9 +27,11 @@ is used from the browser, with engine `lattimex-engine-2.0.0`. Its interface is 
   instances, with independent route verification.
 - **Windows installer** `ComercialPlanner-2.0.11-setup.exe` (`packaging/windows/build_comercial.ps1`);
   replaces the previous start-window installer.
-- **Compatibility:** the local server now serves the Planner at its own address and every API route requires
-  a user session. The web interface at lattimex.com/planner has no sign-in, so it is not adapted to this
-  version; keep using 1.3.0 for it. The `pen3q.*` contracts are kept.
+- **The web Planner at lattimex.com/planner is retired:** the local server serves the Planner at its own
+  address, every API route requires a user session and `https://lattimex.com` is no longer an allowed origin by
+  default (`--allow-origin` remains). The `pen3q.*` contracts are kept.
+- **Algorithms for study** ([ALGORITHMS.md](ALGORITHMS.md)): `cvrp --puro` runs SENDA5 or SENDA3 without the
+  size selector and `pack --empacador h4` runs H4 alone; the eight cores are built and tested separately.
 
 ## 1.3.0 — November 17, 2026
 

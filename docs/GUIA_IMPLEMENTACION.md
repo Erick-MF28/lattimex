@@ -21,10 +21,11 @@ Si prefiere compilar desde el código, vea [Empaquetado para Windows](../packagi
 ## 1. Instalar el Planner
 
 1. Inicie sesión en Windows con la cuenta de quien usará el Planner. La instalación es por usuario de Windows.
-2. Ejecute `ComercialPlanner-2.0.11-setup.exe`. El instalador no está firmado; si Windows muestra «Windows protegió su PC», pulse **Más información → Ejecutar de todas formas**.
-3. Abra **Comercial Planner** desde el menú Inicio. Se abre una ventana pequeña que arranca el motor local.
-4. **Mapa:** elija su ciudad o ajuste el rectángulo y pulse **Preparar mapa**. Tarda unos minutos y se hace una sola vez. Las calles vienen de OpenStreetMap.
-5. El navegador se abre en `http://127.0.0.1:8770/` y dice «Este equipo todavía no está configurado». Es lo esperado: todavía no hay cuentas.
+2. Compruebe la descarga: en PowerShell, `Get-FileHash .\ComercialPlanner-2.0.11-setup.exe` debe dar la huella SHA-256 publicada en la página de la versión. Si no coincide, no lo instale.
+3. Ejecute `ComercialPlanner-2.0.11-setup.exe`. El instalador no tiene firma digital; si Windows muestra «Windows protegió su PC», pulse **Más información → Ejecutar de todas formas**.
+4. Abra **Comercial Planner** desde el menú Inicio. Se abre una ventana pequeña que arranca el motor local.
+5. **Mapa:** elija su ciudad o ajuste el rectángulo y pulse **Preparar mapa**. Tarda unos minutos y se hace una sola vez. Las calles vienen de OpenStreetMap.
+6. El navegador se abre en `http://127.0.0.1:8770/` y dice «Este equipo todavía no está configurado». Es lo esperado: todavía no hay cuentas.
 
 **Para actualizar** desde una versión anterior, cierre Comercial Planner y ejecute el instalador nuevo con la misma cuenta de Windows. Sus operaciones se conservan.
 
