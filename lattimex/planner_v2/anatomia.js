@@ -25,7 +25,7 @@ window.LtxAnatomia=(function(){
   const t1=v=>(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'');
   const pathOf=(pts,closed)=>pts.map(([x,y],i)=>`${i?'L':'M'}${t1(x)} ${t1(y)}`).join('')+(closed?'Z':'');
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const nf=n=>Math.round(n).toLocaleString('es-MX');
+  const nf=n=>Math.round(n).toLocaleString((window.I18N?I18N.loc:'es-MX'));
   const norm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l);};
   const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];

@@ -52,7 +52,7 @@ try {
     const u = d.params.request.url; const local = u.startsWith(`http://127.0.0.1:${port}/`) || u.startsWith("data:") || u.startsWith("blob:");
     if (!local) externas.push(u.slice(0, 80));
     send(local ? "Fetch.continueRequest" : "Fetch.failRequest", local ? { requestId: d.params.requestId } : { requestId: d.params.requestId, errorReason: "BlockedByClient" }); } });
-  await send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
+  await send("Page.navigate", { url: `http://127.0.0.1:${port}/?lang=es` }  /* la prueba busca textos en español: fija el idioma */);
   await hasta("document.querySelector('#lu')", 30000);
   await ev(`document.querySelector('#lu').value='ui.prueba';document.querySelector('#lp').value='clave-de-prueba-2026';document.querySelector('#lf').requestSubmit();`);
   check("inicio de sesión", await hasta("window.P&&P.D&&P.D.user", 30000));

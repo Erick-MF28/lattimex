@@ -66,7 +66,7 @@ T = {
     "grow": ("+5 km por lado", "+5 km each side"),
     "mapbtn": ("Mapa…", "Map…"),
     "maphint": ("Las guías y los CEDIS deben quedar dentro de este rectángulo. Ajústelo y pulse Preparar mapa: se descarga de nuevo y el Planner se reinicia con él.",
-                "Guides and depots must fall inside this box. Adjust it and press Prepare map: it is downloaded again and the Planner restarts with it."),
+                "Shipments and depots must fall inside this box. Adjust it and press Prepare map: it is downloaded again and the Planner restarts with it."),
     "privacy": ("Sus datos se quedan en esta computadora. El Planner se abre en el navegador desde este mismo equipo, sin pasar por internet.",
                 "Your data stays on this computer. The Planner opens in the browser and connects only to this engine."),
     "license": ("Software libre (MIT) · Datos de calles © colaboradores de OpenStreetMap (ODbL)",
@@ -269,7 +269,7 @@ class Launcher:
         if not self.settings.get("opened_once"):
             self.settings["opened_once"] = True
             save_settings(self.settings)
-            webbrowser.open(PLANNER_URL)
+            webbrowser.open(PLANNER_URL + ("?lang=es" if ES else "?lang=en"))   # el Planner arranca en el idioma de Windows
 
     def stop_server(self) -> None:
         if self.server is not None:

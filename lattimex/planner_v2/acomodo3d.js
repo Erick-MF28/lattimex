@@ -175,7 +175,7 @@ window.LtxIso=(function(){
     out+='<path d="'+EDG.filter(function(e){return !atrasE(e);}).map(function(e){return seg(e[0],e[1]);}).join('')+'" stroke="'+edge+'" stroke-width="'+(tint?1.8:1.2)+'" stroke-dasharray="'+(tint?'5 4':'4 4')+'" fill="none"/>';
     if(opt.cotas){ // 2.0.5: cotas de la caja (largo, ancho y alto interiores en cm) sobre las aristas del lado del observador
       var XO=SX>0?L:0,YO=SYv<0?0:W,sx=XO===L?1:-1,sy=YO===0?-1:1,o=Math.max(10,.07*Math.max(L,W,H)),cc=dark?'#9fb4ff':'#2747d9';
-      var nf=function(v){return (Math.round(v*10)/10).toLocaleString('es-MX')+' cm';};
+      var nf=function(v){return (Math.round(v*10)/10).toLocaleString((window.I18N?I18N.loc:'es-MX'))+' cm';};
       var cota=function(a,b,dv,txt){var a2=[a[0]+dv[0],a[1]+dv[1],a[2]+dv[2]],b2=[b[0]+dv[0],b[1]+dv[1],b[2]+dv[2]],m=Q((a2[0]+b2[0])/2,(a2[1]+b2[1])/2,(a2[2]+b2[2])/2);   // texto sobre la línea, con halo
         return '<path d="'+seg(a,a2)+seg(b,b2)+'" stroke="'+cc+'" stroke-width=".8" opacity=".55" fill="none"/><path d="'+seg(a2,b2)+'" stroke="'+cc+'" stroke-width="1.3" fill="none"/>'+
           [a2,b2].map(function(v){var q=Q.apply(null,v);return '<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="2.2" fill="'+cc+'"/>';}).join('')+

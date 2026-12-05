@@ -7,7 +7,7 @@
 Un **Planner listo para instalar**, el **motor de optimización** que lo mueve<br>
 y la **investigación** que lo respalda. Todo con licencia MIT.
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.0.11-2747d9)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.0.12-2747d9)](CHANGELOG.md)
 [![Núcleos](https://img.shields.io/badge/n%C3%BAcleos-SENDA5%20%C2%B7%20SENDA--TW-2747d9)](#resultados)
 [![Pruebas](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml/badge.svg)](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-f59e0b)](LICENSE)
@@ -48,8 +48,8 @@ Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que exp
 
 ## Instalar en Windows
 
-1. Descargue `ComercialPlanner-2.0.11-setup.exe` y `implementador-2.0.11-windows.zip` de la [última versión](https://github.com/Erick-MF28/lattimex/releases/latest).
-2. Instale el Planner y ábralo desde el menú Inicio. La primera vez, elija su ciudad y pulse **Preparar mapa**.
+1. Descargue `ComercialPlanner-2.0.12-setup.exe` y `implementador-2.0.12-windows.zip` de la [última versión](https://github.com/Erick-MF28/lattimex/releases/latest).
+2. Instale el Planner y ábralo desde el menú Inicio. La primera vez, elija su ciudad y pulse **Preparar mapa**. El Planner se abre en español o en inglés según el idioma de Windows; el selector **ES | EN** de la barra superior lo cambia.
 3. Con la herramienta de configuración, cree su cuenta y dé de alta sus centros de distribución, unidades y operarios:
 
 ```powershell
@@ -61,7 +61,7 @@ Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que exp
 La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador no tiene firma digital, así que Windows puede pedir **Más información → Ejecutar de todas formas**. Antes de instalar, compruebe que la descarga es la publicada: la huella SHA-256 de cada archivo aparece en la página de la versión.
 
 ```powershell
-Get-FileHash .\ComercialPlanner-2.0.11-setup.exe -Algorithm SHA256
+Get-FileHash .\ComercialPlanner-2.0.12-setup.exe -Algorithm SHA256
 ```
 
 > [!NOTE]

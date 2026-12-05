@@ -85,3 +85,8 @@ b.unidad{font-weight:700}
 .m3d-cargando{height:360px;display:grid;place-items:center;font-size:13px}
 .m3d-b{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;margin-top:4px}.m3d-b .muted{margin-left:auto}
 .m3d-f{font-size:12px;margin:6px 0 0}
+/* selector de idioma ES | EN (i18n.js) */
+.lang-sw{display:inline-flex;align-items:center;gap:2px;color:var(--muted,#888);font-size:12px}
+.lang-sw .btn{padding:2px 4px;min-width:0}
+.lang-sw .btn[aria-pressed="true"]{font-weight:700;text-decoration:underline;color:inherit}
+.acceso-lang{align-self:flex-end}

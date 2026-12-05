@@ -1,5 +1,21 @@
 # Cambios
 
+## 2.0.12 — diciembre de 2026
+
+**El Planner, en español o en inglés.** Todo lo que ve el usuario tiene versión en inglés; el código y el
+español no cambian.
+
+- **Planner** (`lattimex/planner_v2/i18n.js`, `i18n_en.js`): la primera vez toma el idioma del navegador o de
+  Windows y se cambia con **ES | EN** en la barra superior o en la pantalla de acceso (se recuerda en el
+  navegador). Traduce pantallas, hojas de carga y descarga, avisos del motor, mensajes del servidor, cuadros
+  de confirmación y el mensaje de WhatsApp; fechas y números siguen el idioma. Los datos capturados (nombres,
+  direcciones, notas) y las columnas del CSV no se traducen.
+- **Ventana de inicio:** abre el Planner la primera vez en el idioma de Windows.
+- **Herramienta de configuración:** mensajes y ayuda en inglés con Windows en inglés o `LTX_LANG=en`; los
+  comandos, opciones y columnas CSV siguen igual.
+- **Instalador:** pregunta el idioma (español o inglés), también al preguntar si se borran los datos.
+- Cómo agregar o corregir textos: [docs/en/TRANSLATING.md](docs/en/TRANSLATING.md).
+
 ## 2.0.11 — 4 de diciembre de 2026
 
 **El Planner ejecutable llega al repositorio, con licencia MIT.** Hasta la 1.3.0 este repositorio tenía el

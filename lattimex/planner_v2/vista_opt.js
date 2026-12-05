@@ -84,7 +84,7 @@
       res.ltx={node_guides:G.map(g=>g.db),fleet_ids:F.map(v=>v.id),operators:ops,geometry:geo.geometries,fuel_price:P.FUEL_PRICE,fuel_prices:P.PRECIOS,jornada:payload.schedule,service_min:payload.service_min,esfuerzo:ESFUERZO};
       const km=res.total_distance_m/1000,costo=res.routes.reduce((a,r,i)=>{const v=F[r.vehicle_index??i]||F[0],k=r.distance_m/1000,op=OPS[i],h=P.horasRuta({horario:r.horario,km:k,servicios:r.sequence.map(c=>payload.service_min[c])},r.legs_m,payload.schedule);
         return a+k/v.kml*P.precioDe(v)+k*v.maintenance+v.insurance/365+v.depreciation/30+(op?op.hour*h:0);},0);
-      const {document:opt}=await API.post('/api/planning-runs',{instance_id:O.id,revision:O.revision,name:`${O.name} · ${new Date().toLocaleString('es-MX')}`,result:res,
+      const {document:opt}=await API.post('/api/planning-runs',{instance_id:O.id,revision:O.revision,name:`${O.name} · ${new Date().toLocaleString((window.I18N?I18N.loc:'es-MX'))}`,result:res,
         opt:{parent,title:O.name,previous:prev?.folio??null,
         summary:{rutas:res.routes.length,km:Math.round(km*10)/10,costo:Math.round(costo*100)/100,entregas:G.length-(res.sin_asignar||[]).length,no_entregables:(res.sin_asignar||[]).length,
           unidades:F.length,operarios:OPS.length,ventanas:G.filter(g=>g.tw).length,nucleo:res.metrics?.nucleo,motor:res.engine?.name||res.engine?.version}}});

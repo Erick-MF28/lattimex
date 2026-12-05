@@ -1,6 +1,6 @@
 # Arquitectura
 
-La versión 2.0.11 usa el motor `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
+La versión 2.0.12 usa el motor `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
 entrega, SENDA-TW (`native/senda_tw_core.cpp`) con ventanas, y P3L con H4 de respaldo para el acomodo 3D.
 [Resultados de SENDA5](SENDA5.md) · [guía de SENDA-TW](../paper/guia_senda_tw.pdf).
 

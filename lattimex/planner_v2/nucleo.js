@@ -7,10 +7,10 @@ window.P=(function(){
   const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   /* SQLite guarda CURRENT_TIMESTAMP en UTC sin zona («2026-11-24 18:14:00»): se marca como UTC para mostrar la hora local. */
   const UTC=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(t)?new Date(t.replace(' ','T')+'Z'):new Date(t);
-  const fmt={km:v=>(+v).toLocaleString('es-MX',{maximumFractionDigits:1}),mxn:v=>'$'+(+v).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),
-    n:(v,d=0)=>(+v).toLocaleString('es-MX',{maximumFractionDigits:d}),
-    fecha:t=>t?UTC(t).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'—',
-    hora:t=>UTC(t).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false})};
+  const fmt={km:v=>(+v).toLocaleString((window.I18N?I18N.loc:'es-MX'),{maximumFractionDigits:1}),mxn:v=>'$'+(+v).toLocaleString((window.I18N?I18N.loc:'es-MX'),{minimumFractionDigits:2,maximumFractionDigits:2}),
+    n:(v,d=0)=>(+v).toLocaleString((window.I18N?I18N.loc:'es-MX'),{maximumFractionDigits:d}),
+    fecha:t=>t?UTC(t).toLocaleString((window.I18N?I18N.loc:'es-MX'),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'—',
+    hora:t=>UTC(t).toLocaleTimeString((window.I18N?I18N.loc:'es-MX'),{hour:'2-digit',minute:'2-digit',hour12:false})};
   const hhmm=m=>{m=Math.round(+m);return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
   const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0);};
   const twTxt=g=>g&&g.tw?`${hhmm(g.tw[0])}–${hhmm(g.tw[1])}`:'';
@@ -28,7 +28,7 @@ window.P=(function(){
   const toast=m=>{const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3800);};
   const DOORS={rear:'Trasera',left:'Lateral izquierda',right:'Lateral derecha'};
   const isDark=()=>document.documentElement.dataset.theme==='dark';
-  const waLink=(o,txt)=>`https://wa.me/52${String(o.phone).replace(/\D/g,'').slice(-10)}?text=${encodeURIComponent(txt||`Hola ${o.name}, `)}`;
+  const waLink=(o,txt)=>`https://wa.me/52${String(o.phone).replace(/\D/g,'').slice(-10)}?text=${encodeURIComponent((t=>window.I18N?I18N.tr(t):t)(txt||`Hola ${o.name}, `))}`;
   /* Foto del operario (la carga el implementador); sin foto, sus iniciales. */
   const avatar=(o,size=40)=>{const ini=String(o.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
     return o.photo?`<img class="foto" src="${o.photo}" width="${size}" height="${size}" alt="Foto de ${esc(o.name)}" loading="lazy">`
@@ -133,7 +133,7 @@ window.P=(function(){
        <button class="icon-btn" id="bell" aria-label="Avisos y alertas">${ico('bell')}<span class="badge" id="badge">0</span></button>
        <button class="icon-btn" id="theme" aria-label="Tema claro u oscuro" title="Tema">${ico('moon')}</button>
        <div class="user"><span class="av">${esc(P.USER.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span><span>${esc(P.USER.name)}<small>${esc(P.USER.role_txt)}</small></span>
-        <button class="btn link sm" id="pwd" type="button">Contraseña</button><button class="btn link sm" id="salir" type="button">Salir</button></div></header>
+        ${window.I18N?I18N.boton():''}<button class="btn link sm" id="pwd" type="button">Contraseña</button><button class="btn link sm" id="salir" type="button">Salir</button></div></header>
       <main class="main" id="main"><div class="page" id="page"></div></main></div></div>`;
     $('#bell').onclick=()=>{location.hash='#historial?sub=avisos';};
     $('#theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('ltx_theme',r.dataset.theme);}catch(e){}P.route();};
@@ -281,8 +281,8 @@ window.P=(function(){
   /* ---------------------------------------------------------------- acceso */
   const LOGO='<img class="acceso-logo solo-claro" src="marca/lattimex-logo-horizontal.svg" alt="LATTIMEX"><img class="acceso-logo solo-oscuro" src="marca/lattimex-logo-horizontal-inverso.svg" alt="LATTIMEX">';
   function pantallaAcceso(estado){
-    if(!estado.hay_usuarios){document.body.innerHTML=`<div class="acceso"><section class="acceso-c">${LOGO}<h1>Comercial Planner</h1><p>Este equipo todavía no está configurado.</p><p class="muted">El implementador crea las cuentas de usuario con sus herramientas de configuración.</p></section></div>`;return;}
-    document.body.innerHTML=`<div class="acceso"><section class="acceso-c">${LOGO}<h1>Comercial Planner</h1><p class="muted">Ruteo con ventanas de entrega y acomodo 3D, en su computadora.</p>
+    if(!estado.hay_usuarios){document.body.innerHTML=`<div class="acceso"><section class="acceso-c"><div class="acceso-lang">${window.I18N?I18N.boton():''}</div>${LOGO}<h1>Comercial Planner</h1><p>Este equipo todavía no está configurado.</p><p class="muted">El implementador crea las cuentas de usuario con sus herramientas de configuración.</p></section></div>`;return;}
+    document.body.innerHTML=`<div class="acceso"><section class="acceso-c"><div class="acceso-lang">${window.I18N?I18N.boton():''}</div>${LOGO}<h1>Comercial Planner</h1><p class="muted">Ruteo con ventanas de entrega y acomodo 3D, en su computadora.</p>
       <form id="lf" class="acceso-f">${P.fld('lu','Usuario','autocomplete="username" autocapitalize="off" spellcheck="false" required')}${P.fld('lp','Contraseña','type="password" autocomplete="current-password" required')}
        <button class="btn primary" type="submit">Entrar</button><p class="err" id="lerr" role="alert"></p>
        <button class="btn link sm" type="button" id="olv">¿Olvidó su contraseña?</button></form>
@@ -290,7 +290,7 @@ window.P=(function(){
     $('#lf').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{await window.LtxApi.post('/api/auth/login',{username:$('#lu').value,password:$('#lp').value});location.reload();}catch(x){$('#lerr').textContent=x.message;}};
     $('#olv').onclick=()=>pantallaRecuperar(estado);setTimeout(()=>$('#lu').focus(),0);}
   function pantallaRecuperar(estado){
-    document.body.innerHTML=`<div class="acceso"><section class="acceso-c">${LOGO}<h1>Recuperar contraseña</h1>
+    document.body.innerHTML=`<div class="acceso"><section class="acceso-c"><div class="acceso-lang">${window.I18N?I18N.boton():''}</div>${LOGO}<h1>Recuperar contraseña</h1>
       ${estado.correo?`<form id="rf" class="acceso-f">${P.fld('ru','Usuario','autocapitalize="off" required')}<button class="btn primary" type="submit">Enviarme un código</button>
         <div id="r2" hidden>${P.fld('rc','Código recibido por correo','inputmode="numeric" maxlength="6"')}${P.fld('rn','Nueva contraseña','type="password" autocomplete="new-password"')}<button class="btn primary" type="button" id="rok">Cambiar contraseña</button></div>
         <p class="err" id="rerr" role="alert"></p></form>`:'<p>Este equipo no tiene correo configurado. Pida a su administrador que restablezca su contraseña.</p>'}

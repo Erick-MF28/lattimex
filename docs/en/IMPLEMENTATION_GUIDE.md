@@ -1,4 +1,4 @@
-# Implementation guide · Comercial Planner 2.0.11
+# Implementation guide · Comercial Planner 2.0.12
 
 [Español](../GUIA_IMPLEMENTACION.md)
 
@@ -6,14 +6,14 @@ This guide takes a Windows computer from scratch to the first optimized operatio
 
 Everything runs on your computer. Data is stored in `%LOCALAPPDATA%\ComercialPlanner` and is never sent to a server.
 
-> The Planner's interface is in Spanish. Commands and CSV column names are shown exactly as the software expects them.
+> The Planner's interface is in English or Spanish (ES | EN in the top bar; the first time it follows the browser or Windows language). Setup-tool commands, options and CSV column names are in Spanish and are shown exactly as the software expects them; the tool's messages follow the Windows language, or set `LTX_LANG=en`.
 
 ## 0. What you need
 
 | File | Purpose | Where |
 |---|---|---|
-| `ComercialPlanner-2.0.11-setup.exe` | Installs the Planner, the local server and the engine | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
-| `implementador-2.0.11-windows.zip` | Setup tool: accounts, depots, map, catalog, images, e-mail and network | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
+| `ComercialPlanner-2.0.12-setup.exe` | Installs the Planner, the local server and the engine | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
+| `implementador-2.0.12-windows.zip` | Setup tool: accounts, depots, map, catalog, images, e-mail and network | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
 | Your vehicle and driver CSV files | Fleet catalog | Templates in `herramientas/plantillas/` |
 
 Requirements: 64-bit Windows 10 or 11 and a current browser (Edge, Chrome or Firefox). Downloading your city map requires internet once.
@@ -23,8 +23,8 @@ To build from source instead, see [Windows packaging](../../packaging/windows/RE
 ## 1. Install the Planner
 
 1. Sign in to Windows with the account of the person who will use the Planner. Installation is per Windows user.
-2. Check the download: in PowerShell, `Get-FileHash .\ComercialPlanner-2.0.11-setup.exe` must give the SHA-256 hash published on the release page. If it does not match, do not install it.
-3. Run `ComercialPlanner-2.0.11-setup.exe`. The installer has no digital signature; if Windows shows "Windows protected your PC", click **More info → Run anyway**.
+2. Check the download: in PowerShell, `Get-FileHash .\ComercialPlanner-2.0.12-setup.exe` must give the SHA-256 hash published on the release page. If it does not match, do not install it.
+3. Run `ComercialPlanner-2.0.12-setup.exe`. The installer has no digital signature; if Windows shows "Windows protected your PC", click **More info → Run anyway**.
 4. Open **Comercial Planner** from the Start menu. A small window starts the local engine.
 5. **Map:** choose your city or adjust the box and click **Preparar mapa** (Prepare map). It takes a few minutes and is done once. Streets come from OpenStreetMap.
 6. The browser opens `http://127.0.0.1:8770/` and says "Este equipo todavía no está configurado" (this computer is not configured yet). That is expected: there are no accounts yet.
@@ -33,7 +33,7 @@ To build from source instead, see [Windows packaging](../../packaging/windows/RE
 
 ## 2. Open the setup tool
 
-1. Unzip `implementador-2.0.11-windows.zip` into a folder, for example `C:\implementador` or a USB drive.
+1. Unzip `implementador-2.0.12-windows.zip` into a folder, for example `C:\implementador` or a USB drive.
 2. In File Explorer, open that folder, click the address bar, type `powershell` and press Enter.
 3. Try `.\implementador.exe --help`. It lists the commands. In PowerShell always prefix `.\`.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Version 2.0.11 uses engine `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) without delivery
+Version 2.0.12 uses engine `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) without delivery
 windows, SENDA-TW (`native/senda_tw_core.cpp`) with windows, and P3L with H4 as fallback for 3D loading.
 [SENDA5 results](SENDA5.md) · [SENDA-TW guide](../../paper/senda_tw_guide_en.pdf).
 

@@ -7,7 +7,7 @@
 A **ready-to-install Planner**, the **optimization engine** that drives it<br>
 and the **research** behind it. All under the MIT license.
 
-[![Version](https://img.shields.io/badge/version-2.0.11-2747d9)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.12-2747d9)](CHANGELOG.md)
 [![Cores](https://img.shields.io/badge/cores-SENDA5%20%C2%B7%20SENDA--TW-2747d9)](#results)
 [![Tests](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml/badge.svg)](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-f59e0b)](LICENSE)
@@ -48,8 +48,8 @@ The pure algorithms, each in one C++ file, and educational guides that explain h
 
 ## Install on Windows
 
-1. Download `ComercialPlanner-2.0.11-setup.exe` and `implementador-2.0.11-windows.zip` from the [latest release](https://github.com/Erick-MF28/lattimex/releases/latest).
-2. Install the Planner and open it from the Start menu. The first time, choose your city and click **Preparar mapa** (Prepare map).
+1. Download `ComercialPlanner-2.0.12-setup.exe` and `implementador-2.0.12-windows.zip` from the [latest release](https://github.com/Erick-MF28/lattimex/releases/latest).
+2. Install the Planner and open it from the Start menu. The first time, choose your city and click **Prepare map**. The Planner opens in English or Spanish, following your Windows language; the **ES | EN** switch in the top bar changes it.
 3. With the setup tool, create your account and register your distribution centers, vehicles and drivers:
 
 ```powershell
@@ -61,7 +61,7 @@ The pure algorithms, each in one C++ file, and educational guides that explain h
 The [implementation guide](docs/en/IMPLEMENTATION_GUIDE.md) explains each step, the account roles, how to use it from several office computers and what to do if something fails. The installer has no digital signature, so Windows may ask for **More info → Run anyway**. Before installing, check that the download is the published one: each file's SHA-256 hash is listed on the release page.
 
 ```powershell
-Get-FileHash .\ComercialPlanner-2.0.11-setup.exe -Algorithm SHA256
+Get-FileHash .\ComercialPlanner-2.0.12-setup.exe -Algorithm SHA256
 ```
 
 > [!NOTE]
