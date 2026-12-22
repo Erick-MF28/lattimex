@@ -14,7 +14,7 @@ y la **investigación** que lo respalda. Todo con licencia MIT.
 [![Windows](https://img.shields.io/badge/instalador-Windows-5f6779)](https://github.com/Erick-MF28/lattimex/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-5f6779)](pyproject.toml)
 
-[**⬇ Descargar el Planner**](https://github.com/Erick-MF28/lattimex/releases/latest) · [Guía de implementación](docs/GUIA_IMPLEMENTACION.md) · [Recorrido](#recorrido-del-planner) · [Resultados](#resultados) · [Desde el código](#desde-el-código) · [English](README.en.md)
+[**⬇ Descargar el Planner**](https://github.com/Erick-MF28/lattimex/releases/latest) · [Guía de implementación](paper/guia_implementacion.pdf) · [Recorrido](#recorrido-del-planner) · [Resultados](#resultados) · [Desde el código](#desde-el-código) · [English](README.en.md)
 
 </div>
 
@@ -31,7 +31,7 @@ y la **investigación** que lo respalda. Todo con licencia MIT.
 <td width="33%" valign="top">
 <h4>🖥️ Un Planner ejecutable</h4>
 <b>Comercial Planner</b> se instala en Windows y se usa desde el navegador. Captura de guías, flota y operarios, optimización con ventanas de entrega, acomodo 3D, hojas de carga y descarga con folio, cuentas por rol, bitácora y modo red para la oficina.
-<br><br><a href="https://github.com/Erick-MF28/lattimex/releases/latest">Descargar</a> · <a href="docs/GUIA_IMPLEMENTACION.md">Guía de implementación</a>
+<br><br><a href="https://github.com/Erick-MF28/lattimex/releases/latest">Descargar</a> · <a href="paper/guia_implementacion.pdf">Guía de implementación</a>
 </td>
 <td width="33%" valign="top">
 <h4>⚙️ El motor</h4>
@@ -60,7 +60,7 @@ Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que exp
 .\implementador.exe --login administrador catalogo --vehiculos vehiculos.csv --operarios operarios.csv
 ```
 
-La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador no tiene firma digital, así que Windows puede pedir **Más información → Ejecutar de todas formas**. Antes de instalar, compruebe que la descarga es la publicada: la huella SHA-256 de cada archivo aparece en la página de la versión.
+La [guía de implementación](paper/guia_implementacion.pdf) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador no tiene firma digital, así que Windows puede pedir **Más información → Ejecutar de todas formas**. Antes de instalar, compruebe que la descarga es la publicada: la huella SHA-256 de cada archivo aparece en la página de la versión.
 
 ```powershell
 Get-FileHash .\ComercialPlanner-2.1.0-setup.exe -Algorithm SHA256
@@ -192,7 +192,7 @@ python herramientas/implementador.py inicial --usuario administrador --nombre "S
 
 | Si quiere… | Use | Más información |
 |---|---|---|
-| Planear la operación diaria con mapa, ventanas y vista 3D | El **Planner** | [Guía de implementación](docs/GUIA_IMPLEMENTACION.md) |
+| Planear la operación diaria con mapa, ventanas y vista 3D | El **Planner** | [Guía de implementación](paper/guia_implementacion.pdf) |
 | Conectar su ERP, WMS o TMS | La **API local**: recibe guías, ventanas y flota; devuelve rutas, horarios y acomodo | [API local](docs/API_LOCAL.md) |
 | Resolver una instancia de Solomon u Homberger | `python -m lattimex vrptw C101.txt --time 10` | [Guía de SENDA-TW](paper/guia_senda_tw.pdf) |
 | Resolver una instancia de CVRPLIB | `python -m lattimex cvrp X-n101-k25.vrp --time 4` | [SENDA5](docs/SENDA5.md) |

@@ -1,0 +1,439 @@
+% =========================================================================
+% Guía de implementación de Comercial Planner (repositorio LATTIMEX)
+% SPDX-License-Identifier: CC-BY-4.0
+% GENERADO por paper/guia_implementacion.py desde docs/GUIA_IMPLEMENTACION.md. No editar a mano.
+% =========================================================================
+\documentclass[11pt,a4paper]{article}
+\input{glyphtounicode}\pdfgentounicode=1
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\DisableLigatures{encoding=T1,family=tt*}
+\DeclareMicrotypeSet*[protrusion]{sincodigo}{encoding=*,family={rm*,sf*}}
+\usepackage{etoolbox}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+
+% --- Recuadros de las guías anteriores ------------------------------------
+\definecolor{sendared}{RGB}{210,75,50}
+\definecolor{sendagreen}{RGB}{11,131,96}
+\newtcolorbox{aviso}{enhanced,breakable,colback=sendagreen!6,colframe=sendagreen!70!black,
+  fonttitle=\bfseries,title={Si actualiza desde una versión anterior},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{precaucion}{enhanced,breakable,colback=sendared!6,colframe=sendared!85!black,
+  fonttitle=\bfseries,title={Precaución},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{comando}{enhanced,colback=gray!6,colframe=gray!60!black,fonttitle=\bfseries\small,
+  title={PowerShell},left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\ttfamily\footnotesize,before upper=\raggedright\parindent0pt}
+\newcommand{\codigo}[1]{{\ttfamily\small #1}}
+\emergencystretch=2em
+
+\title{\textbf{Guía de implementación de Comercial Planner}\\[0.4em]
+\large Del instalador a la primera operación optimizada:\\ cuentas, centros de distribución, mapa, flota y red}
+\author{Erick Martínez\\
+\small LATTIMEX \textperiodcentered{} Querétaro, México\\
+\small \texttt{contacto@lattimex.com} \textperiodcentered{} \texttt{https://lattimex.com}}
+\date{Diciembre de 2026 \textperiodcentered{} versión 2.1.0}
+\hypersetup{pdftitle={Guía de implementación de Comercial Planner 2.1.0},pdfauthor={Erick Martínez (LATTIMEX)}}
+
+% Salta de página sólo si queda menos espacio del indicado.
+\newcommand{\reserva}[1]{\par\penalty0\begingroup\dimen0=\pagegoal\advance\dimen0-\pagetotal
+  \ifdim\dimen0<#1\relax\ifdim\dimen0>0pt\vfil\break\fi\fi\endgroup}
+
+\makeatletter
+\patchcmd{\l@section}{1.0em}{.42em}{}{}
+\patchcmd{\l@section}{1.5em}{1.9em}{}{}
+\def\ps@licenciaguia{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\vtop{\offinterlineskip%
+    \hbox to\textwidth{\hfil\thepage\hfil}%
+    \vskip5pt
+    \hbox to\textwidth{\hfil\scriptsize\textcopyright{} 2026 Erick Martínez (LATTIMEX).
+      CC BY 4.0: \url{https://creativecommons.org/licenses/by/4.0/}\hfil}}}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+
+\begin{document}
+\maketitle
+\thispagestyle{licenciaguia}
+
+\begin{abstract}
+\setlength{\parskip}{4pt}
+Esta guía lleva a un equipo con Windows desde cero hasta la primera operación optimizada: instalar el Planner, crear las cuentas, dar de alta los centros de distribución, preparar el mapa, cargar la flota y los operarios, y, si hace falta, abrirlo a otras computadoras de la oficina. La puede seguir el propio usuario o la persona que haga la implementación en una empresa.
+
+Todo se ejecuta en su computadora. Los datos se guardan en \codigo{\%LOCALAPPDATA\%\textbackslash{}\allowbreak{}ComercialPlanner} y no se envían a ningún servidor.
+\end{abstract}
+
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+\begin{aviso}
+Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa: en la ventana de Comercial Planner pulse \textbf{Mapa...} y después \textbf{Preparar mapa}. Así las rutas respetan los sentidos de circulación. Los mapas anteriores siguen abriendo, pero sus rutas quedan pendientes de revisión.
+\end{aviso}
+
+
+\noindent Los comandos se escriben en PowerShell. Cuando un comando es largo, su línea termina con un acento grave (\codigo{\textasciigrave{}}) y sigue en la siguiente: cópielo completo, con todas sus líneas.
+
+\setcounter{section}{-1}
+\section{Qué necesita}\label{sec:0}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.257\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.404\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.339\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Para qué} & \textbf{Dónde está} \\ \midrule
+\codigo{ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe} & Instala el Planner, el servidor local y el motor & \href{https://github.com/Erick-MF28/lattimex/releases}{Releases} \\ \addlinespace[3pt]
+\codigo{implementador-{}\allowbreak{}2.1.0-{}\allowbreak{}windows.zip} & Herramienta de configuración: cuentas, CEDIS, mapa, catálogo, imágenes, correo y red & \href{https://github.com/Erick-MF28/lattimex/releases}{Releases} \\ \addlinespace[3pt]
+Sus CSV de unidades y operarios & Catálogo de la flota & Plantillas en la carpeta \codigo{plantillas} de la herramienta \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+Requisitos: Windows 10 u 11 de 64 bits y un navegador actual (Edge, Chrome o Firefox). Para descargar el mapa de su ciudad se necesita internet una sola vez.
+
+Si prefiere compilar desde el código, vea \href{https://github.com/Erick-MF28/lattimex/blob/main/packaging/windows/README.md}{Empaquetado para Windows}: \codigo{packaging\textbackslash{}\allowbreak{}windows\textbackslash{}\allowbreak{}build\_\allowbreak{}comercial.ps1} genera el mismo instalador y la herramienta.
+
+\reserva{10\baselineskip}
+
+\section{Instalar el Planner}\label{sec:1}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item Inicie sesión en Windows con la cuenta de quien usará el Planner. La instalación es por usuario de Windows.
+
+\item \raggedright Compruebe la descarga: en PowerShell, \codigo{Get-{}\allowbreak{}FileHash\ \allowbreak{}.\textbackslash{}\allowbreak{}ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe} debe dar la huella SHA-256 publicada en la página de la versión. Si no coincide, no lo instale.
+
+\item Ejecute \codigo{ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe}. El instalador no tiene firma digital; si Windows muestra «Windows protegió su PC», pulse \textbf{Más información $\rightarrow$ Ejecutar de todas formas}.
+
+\item Abra \textbf{Comercial Planner} desde el menú Inicio. Se abre una ventana pequeña que arranca el motor local.
+
+\item \textbf{Mapa:} elija su ciudad o ajuste el rectángulo y pulse \textbf{Preparar mapa}. Tarda unos minutos y se hace una sola vez. Las calles vienen de OpenStreetMap.
+
+\item El navegador se abre en \codigo{http:/\allowbreak{}/\allowbreak{}127.0.0.1:8770/\allowbreak{}} y dice «Este equipo todavía no está configurado». Es lo esperado: todavía no hay cuentas.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.4\textwidth]{figuras/implementacion/inicio_es.jpg}}}
+\caption{Primer arranque: el Planner funciona y todavía no tiene cuentas.}
+\end{figure}
+
+\end{enumerate}
+
+\textbf{Para actualizar} desde una versión anterior, cierre Comercial Planner y ejecute el instalador nuevo con la misma cuenta de Windows. Sus operaciones se conservan.
+
+\reserva{10\baselineskip}
+
+\section{Abrir la herramienta de configuración}\label{sec:2}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item Descomprima \codigo{implementador-{}\allowbreak{}2.1.0-{}\allowbreak{}windows.zip} en una carpeta, por ejemplo \codigo{C:\textbackslash{}\allowbreak{}implementador} o una memoria USB.
+
+\item En el Explorador, abra esa carpeta, haga clic en la barra de dirección, escriba \codigo{powershell} y pulse Enter.
+
+\item Pruebe \codigo{.\textbackslash{}\allowbreak{}implementador.exe\ \allowbreak{}-{}-{}help}. Debe listar los comandos. En PowerShell siempre se antepone \codigo{.\textbackslash{}\allowbreak{}}.
+
+\end{enumerate}
+
+Cuando la herramienta pide una contraseña, lo que escribe no aparece en pantalla. Escríbala y pulse Enter.
+
+\reserva{12\baselineskip}
+
+\section{Crear la primera cuenta}\label{sec:3}
+
+El Planner debe haberse abierto al menos una vez (paso 1). Este es el único comando que no necesita sesión: escribe directo en la base del equipo.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ inicial\ -{}-{}usuario\ administrador\ -{}-{}nombre\ \textquotedbl{}Su\ nombre\textquotedbl{}\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}correo\ usted@suempresa.mx}
+\end{comando}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item La herramienta muestra una contraseña temporal. No la guarde en un archivo del equipo.
+
+\item En el navegador recargue (F5) y entre con \codigo{administrador} y esa contraseña.
+
+\item El Planner pide una contraseña nueva: al menos 10 caracteres, con letras y números o signos.
+
+\end{enumerate}
+
+Esta cuenta tiene el rol \textbf{implementador}: es la única que administra cuentas. Si el comando dice «Ya hay un implementador activo», el equipo ya estaba configurado. Si perdió la contraseña, \codigo{inicial\ \allowbreak{}-{}-{}usuario\ \allowbreak{}administrador2\ \allowbreak{}-{}-{}nombre\ \allowbreak{}\textquotedbl{}Su\ \allowbreak{}nombre\textquotedbl{}\ \allowbreak{}-{}-{}forzar} crea otra cuenta de implementador; después dé de baja la anterior con \codigo{-{}-{}login\ \allowbreak{}administrador2\ \allowbreak{}cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}administrador\ \allowbreak{}-{}-{}baja}.
+
+\reserva{11\baselineskip}
+
+\section{Datos del equipo}\label{sec:4}
+
+A partir de aquí el Planner debe estar abierto y cada comando lleva \codigo{-{}-{}login\ \allowbreak{}administrador}. La herramienta pide su contraseña en cada comando, y cada cambio queda en la bitácora a su nombre.
+
+\reserva{12\baselineskip}
+
+\subsection{Plaza de los folios de guía}\label{sec:4.1}
+
+Las guías se numeran \codigo{G-{}\allowbreak{}PLAZA-{}\allowbreak{}DDMMAA-{}\allowbreak{}NNNNN}. La plaza por omisión es \codigo{QRO}. Cámbiela antes de cargar guías si opera en otra ciudad (letras o números, hasta 6):
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ plaza\ MTY}
+\end{comando}
+
+\reserva{13\baselineskip}
+
+\subsection{Centros de distribución (CEDIS)}\label{sec:4.2}
+
+Cada centro desde donde salen las rutas se da de alta una vez. Al crear una operación se elige de una lista.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ cedis\ -{}-{}nuevo\ \textquotedbl{}CEDI\ Centro\textquotedbl{}\ -{}-{}lat\ 20.5888\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}lng\ -{}100.3899\ -{}-{}direccion\ \textquotedbl{}Av.\ Ejemplo\ 100,\ Querétaro\textquotedbl{}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ cedis}
+\end{comando}
+
+Coordenadas en grados decimales (en Google Maps: clic derecho sobre el punto y copiar las coordenadas). Varios a la vez: \codigo{cedis\ \allowbreak{}-{}-{}csv\ \allowbreak{}cedis.csv} con las columnas \codigo{nombre,\allowbreak{}direccion,\allowbreak{}latitud,\allowbreak{}longitud}. Para corregir: \codigo{cedis\ \allowbreak{}-{}-{}cambiar\ \allowbreak{}\textquotedbl{}CEDI\ \allowbreak{}Centro\textquotedbl{}\ \allowbreak{}-{}-{}lat\ \allowbreak{}...\ \allowbreak{}-{}-{}lng\ \allowbreak{}...}. Para quitarlo de la lista: \codigo{cedis\ \allowbreak{}-{}-{}baja\ \allowbreak{}\textquotedbl{}CEDI\ \allowbreak{}Centro\textquotedbl{}} (las operaciones anteriores conservan sus datos).
+
+\reserva{15\baselineskip}
+
+\subsection{Rango del mapa}\label{sec:4.3}
+
+Las guías y los CEDIS deben quedar dentro del mapa descargado; fuera de él no hay calles para calcular distancias. En Optimización el área aparece como un recuadro punteado y las guías de fuera se marcan en rojo.
+
+\begin{comando}
+\mbox{\textcolor{black!55}{\#\ mapa\ en\ uso\ y\ su\ rectángulo}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa}\\
+\mbox{\textcolor{black!55}{\#\ 5\ km\ más\ por\ lado}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa\ -{}-{}ampliar-{}km\ 5}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa\ -{}-{}bbox\ 20.50,-{}100.52,20.76,-{}100.28\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ queretaro}
+\end{comando}
+
+\codigo{-{}-{}bbox} va como sur, oeste, norte, este. Necesita internet y tarda unos minutos. Al terminar, cierre y vuelva a abrir Comercial Planner. También se puede hacer sin consola: botón \textbf{Mapa...} de la ventana de Comercial Planner.
+
+\reserva{12\baselineskip}
+
+\subsection{Correo para recuperar contraseñas (opcional)}\label{sec:4.4}
+
+Sin correo, las contraseñas olvidadas se restablecen con la herramienta (sección~\ref{sec:5.3}). Con una cuenta de correo para avisos:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ smtp\ -{}-{}host\ smtp.suempresa.mx\ -{}-{}puerto\ 587\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}cuenta\ avisos@suempresa.mx}
+\end{comando}
+
+Pide dos contraseñas: la suya del Planner y la de la cuenta de correo. En Gmail o Microsoft 365 se necesita una «contraseña de aplicación».
+
+\reserva{9\baselineskip}
+
+\section{Cuentas de las personas}\label{sec:5}
+
+\reserva{9\baselineskip}
+
+\subsection{Roles}\label{sec:5.1}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.328\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.672\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Rol (\codigo{-{}-{}rol})} & \textbf{Qué puede hacer} \\ \midrule
+\codigo{admin} \textperiodcentered{} Administración & Flota, operarios, combustibles y jornada. También planea y despacha. Ve los usuarios, pero no los cambia. \\ \addlinespace[3pt]
+\codigo{planeacion} \textperiodcentered{} Planeación & Crea operaciones, carga y edita guías, optimiza. \\ \addlinespace[3pt]
+\codigo{despacho} \textperiodcentered{} Despacho & Asigna operarios a las rutas, emite el folio A e imprime las hojas de carga y descarga. \\ \addlinespace[3pt]
+\codigo{consulta} \textperiodcentered{} Consulta & Sólo ve. \\ \addlinespace[3pt]
+\codigo{implementador} & Todo, incluida la herramienta. Es el único que crea, cambia o da de baja cuentas. \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+Cree una cuenta por persona: la bitácora registra quién hizo cada cosa.
+
+\reserva{13\baselineskip}
+
+\subsection{Crear cada cuenta}\label{sec:5.2}
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ ana.lopez\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ \textquotedbl{}Ana\ López\textquotedbl{}\ -{}-{}rol\ admin\ -{}-{}correo\ ana@suempresa.mx}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ luis.perez\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ \textquotedbl{}Luis\ Pérez\textquotedbl{}\ -{}-{}rol\ planeacion}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ patio\ -{}-{}nombre\ \textquotedbl{}Jorge\ Ruiz\textquotedbl{}\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}rol\ despacho}
+\end{comando}
+
+Cada comando imprime una contraseña temporal. Entréguela en persona; el Planner obliga a cambiarla al entrar. Para cambiar rol, nombre o correo: \codigo{cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez\ \allowbreak{}-{}-{}rol\ \allowbreak{}planeacion}. Para dar de baja: \codigo{cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez\ \allowbreak{}-{}-{}baja} (y \codigo{-{}-{}alta} para reactivar); la cuenta no se borra, para conservar su historial.
+
+\reserva{10\baselineskip}
+
+\subsection{Contraseña olvidada}\label{sec:5.3}
+
+\begin{itemize}[leftmargin=1.7em,itemsep=2pt]
+
+\item Con correo configurado: en la pantalla de acceso, «¿Olvidó su contraseña?» envía un código de 6 dígitos.
+
+\item \raggedright Sin correo: \codigo{.\textbackslash{}\allowbreak{}implementador.exe\ \allowbreak{}-{}-{}login\ \allowbreak{}administrador\ \allowbreak{}restablecer\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez}.
+
+\end{itemize}
+
+Cinco intentos fallidos bloquean al usuario 15 minutos.
+
+\reserva{9\baselineskip}
+
+\section{Flota, operarios e imágenes}\label{sec:6}
+
+\reserva{13\baselineskip}
+
+\subsection{Catálogo}\label{sec:6.1}
+
+Prepare los CSV con las plantillas de la carpeta \codigo{plantillas} de la herramienta (encabezados sin acentos; separador coma o punto y coma). Primero revíselos y después cárguelos:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ catalogo\ -{}-{}vehiculos\ C:\textbackslash{}datos\textbackslash{}vehiculos.csv\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}operarios\ C:\textbackslash{}datos\textbackslash{}operarios.csv\ -{}-{}probar}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ catalogo\ -{}-{}vehiculos\ C:\textbackslash{}datos\textbackslash{}vehiculos.csv\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}operarios\ C:\textbackslash{}datos\textbackslash{}operarios.csv}
+\end{comando}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.198\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.802\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Columnas (* obligatoria)} \\ \midrule
+\codigo{vehiculos.csv} & nombre*, placa, marca, modelo, anio, largo\_cm*, ancho\_cm*, alto\_cm* (interior de la caja), capacidad\_pct, carga\_kg*, km\_por\_litro*, puertas (trasera lateral\_izq lateral\_der), seguro\_anual, amortizacion\_mensual, mantenimiento\_km, combustible (regular, premium o diesel) \\ \addlinespace[3pt]
+\codigo{operarios.csv} & nombre*, celular, costo\_jornada, emergencia, nss (11 dígitos), tipo\_sangre (O+, A-, ...) \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+El costo del operario en cada ruta es \codigo{costo\_\allowbreak{}jornada\ \allowbreak{}$\div$\ \allowbreak{}8} por las horas en ruta. El archivo \codigo{LEEME.md} de la herramienta trae instrucciones para pedirle a una IA que convierta sus hojas a estos formatos.
+
+\reserva{11\baselineskip}
+
+\subsection{Imágenes y modelos 3D (opcional)}\label{sec:6.2}
+
+Una carpeta con \codigo{unidades\textbackslash{}\allowbreak{}<placa>.png} (o \codigo{.webp}) y \codigo{operarios\textbackslash{}\allowbreak{}<celular>.jpg}:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ imagenes\ C:\textbackslash{}datos\textbackslash{}imagenes}
+\end{comando}
+
+Junto a cada imagen de unidad puede ir \codigo{<placa>.glb}, un modelo 3D que Flota › Unidades muestra girable. Requisitos en \href{https://github.com/Erick-MF28/lattimex/blob/main/docs/ESPECIFICACION_MODELO_3D.md}{ESPECIFICACION\_MODELO\_3D.md} y \href{https://github.com/Erick-MF28/lattimex/blob/main/docs/ESPECIFICACION_IMAGENES.md}{ESPECIFICACION\_IMAGENES.md}. Las fotos de operarios, sólo con su autorización por escrito.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/flota-3d.jpg}}}
+\caption{Flota › Unidades: ficha de una unidad con su caja de carga y su modelo 3D.}
+\end{figure}
+
+\reserva{10\baselineskip}
+
+\subsection{En el Planner}\label{sec:6.3}
+
+\begin{itemize}[leftmargin=1.7em,itemsep=2pt]
+
+\item \textbf{Flota › Combustible:} precio por litro de cada tipo (o «Automático», que consulta los precios públicos de la CRE cerca del CEDIS).
+
+\item \textbf{Flota › Jornada:} salida, regreso, velocidad promedio y minutos de servicio por parada. Con ventanas de entrega, el tiempo de viaje se estima como distancia $\div$ velocidad promedio (el mapa no tiene datos de tráfico).
+
+\end{itemize}
+
+\reserva{12\baselineskip}
+
+\section{Varias computadoras (opcional)}\label{sec:7}
+
+Sólo si otras PC de la oficina deben usar este Planner. El equipo con los datos hace de servidor y debe estar encendido.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ red\ -{}-{}activar\ -{}-{}hosts\ 192.168.1.20}
+\end{comando}
+
+Use la IP fija de ese equipo (en PowerShell, \codigo{ipconfig} $\rightarrow$ «Dirección IPv4»). Reinicie Comercial Planner y, cuando Windows lo pregunte, permita el acceso sólo en redes privadas. En las otras PC basta abrir \codigo{http:/\allowbreak{}/\allowbreak{}192.168.1.20:8770/\allowbreak{}} y entrar con su cuenta.
+
+\begin{precaucion}
+No abra el puerto 8770 hacia internet. La conexión es HTTP sin cifrar y está pensada sólo para la red interna. Para apagar el modo red: \codigo{red\ \allowbreak{}-{}-{}desactivar} y reiniciar el Planner.
+\end{precaucion}
+
+\reserva{12\baselineskip}
+
+\section{Primera operación}\label{sec:8}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item \textbf{Guías › Nueva operación:} elija el CEDIS e importe un CSV con la plantilla que se descarga ahí, o capture las guías a mano. Cada guía lleva coordenadas, uno o varios paquetes (medidas, peso, cantidad, frágil, apilable, vertical) y, si quiere, una ventana de entrega (\codigo{ventana\_\allowbreak{}inicio}, \codigo{ventana\_\allowbreak{}fin}) y minutos de servicio.
+
+\item \textbf{Optimización:} elija unidades, hora de salida y operarios, y pulse \textbf{Optimizar}. En la selección de unidades, \textbf{Uso de flota} indica si deben salir todas las elegidas o si puede sobrar alguna, y \textbf{Exigir orden de descarga} evita mover cajas de otras entregas. El detalle de cada ruta avisa si la unidad puede salir más tarde y volver a la misma hora. Las guías que no se pueden entregar se informan con su motivo y dos opciones: agregar una unidad o dejarlas para la siguiente operación.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/rutas-mapa.jpg}}}
+\caption{Optimización: rutas sobre las calles, con unidad, operario, costo y ocupación. Datos de demostración. Teselas \textcopyright{} Esri; calles \textcopyright{} colaboradores de OpenStreetMap.}
+\end{figure}
+
+\item \textbf{Carga y despacho:} asigne un operario por ruta, emita la asignación (folio A), revise el acomodo 3D e imprima la hoja de carga (posición de cada caja por tramo, carril y nivel) y la hoja de descarga.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/acomodo-3d.jpg}}}
+\caption{Carga y despacho: acomodo 3D verificado y lista de descarga por parada.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.4\textwidth]{figuras/implementacion/hoja-carga.jpg}}}
+\caption{Hoja de carga con folio: posición de cada caja por tramo, carril y nivel.}
+\end{figure}
+
+\item \textbf{Historial:} corridas, documentos, archivos y la bitácora con su comprobación de integridad.
+
+\end{enumerate}
+
+\reserva{11\baselineskip}
+
+\section{Comprobar}\label{sec:9}
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ estado}
+\end{comando}
+
+Muestra usuarios, plaza, correo, modo red, unidades, operarios, CEDIS, el mapa en uso y si la bitácora está íntegra. Lista de revisión:
+
+\begin{itemize}[label=$\square$,leftmargin=1.7em,itemsep=2pt]
+
+\item Cada persona entró y cambió su contraseña temporal.
+
+\item Unidades con medidas interiores y combustible; operarios con celular.
+
+\item CEDIS dentro del recuadro del mapa.
+
+\item Combustible y jornada revisados.
+
+\item Una operación de prueba optimizada y con su hoja de carga impresa.
+
+\item Bitácora «íntegra».
+
+\end{itemize}
+
+\reserva{9\baselineskip}
+
+\section{Si algo falla}\label{sec:10}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.435\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.565\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Mensaje o síntoma} & \textbf{Qué hacer} \\ \midrule
+«No hay Planner en http://127.0.0.1:8770» & Abra Comercial Planner y espere a que su ventana diga «Motor local listo». \\ \addlinespace[3pt]
+«No encuentro ...lattimex.sqlite3» (en \codigo{inicial}) & El Planner nunca se abrió con este usuario de Windows. Ábralo una vez y repita. \\ \addlinespace[3pt]
+«implementador.exe no se reconoce...» & Faltó el \codigo{.\textbackslash{}\allowbreak{}} o la consola no está en la carpeta de la herramienta. \\ \addlinespace[3pt]
+«Usuario o contraseña incorrectos» & Revise mayúsculas y que use la contraseña nueva, no la temporal. \\ \addlinespace[3pt]
+Guías en rojo en Optimización & Están fuera del mapa: amplíe el rango (sección~\ref{sec:4.3}). \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+¿Necesita ayuda para implementarlo en su empresa, conectarlo con su ERP o capacitar a su equipo? Escriba a \href{mailto:contacto@lattimex.com}{contacto@lattimex.com}.
+
+\end{document}

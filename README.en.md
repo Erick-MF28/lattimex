@@ -14,7 +14,7 @@ and the **research** behind it. All under the MIT license.
 [![Windows](https://img.shields.io/badge/installer-Windows-5f6779)](https://github.com/Erick-MF28/lattimex/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-5f6779)](pyproject.toml)
 
-[**⬇ Download the Planner**](https://github.com/Erick-MF28/lattimex/releases/latest) · [Implementation guide](docs/en/IMPLEMENTATION_GUIDE.md) · [Tour](#planner-tour) · [Results](#results) · [From source](#from-source) · [Español](README.md)
+[**⬇ Download the Planner**](https://github.com/Erick-MF28/lattimex/releases/latest) · [Implementation guide](paper/implementation_guide_en.pdf) · [Tour](#planner-tour) · [Results](#results) · [From source](#from-source) · [Español](README.md)
 
 </div>
 
@@ -31,7 +31,7 @@ and the **research** behind it. All under the MIT license.
 <td width="33%" valign="top">
 <h4>🖥️ A Planner you can install</h4>
 <b>Comercial Planner</b> installs on Windows and runs in the browser. Waybills, fleet and drivers, optimization with delivery windows, 3D load placement, numbered loading and unloading sheets, role-based accounts, an audit log and a network mode for the office.
-<br><br><a href="https://github.com/Erick-MF28/lattimex/releases/latest">Download</a> · <a href="docs/en/IMPLEMENTATION_GUIDE.md">Implementation guide</a>
+<br><br><a href="https://github.com/Erick-MF28/lattimex/releases/latest">Download</a> · <a href="paper/implementation_guide_en.pdf">Implementation guide</a>
 </td>
 <td width="33%" valign="top">
 <h4>⚙️ The engine</h4>
@@ -60,7 +60,7 @@ The pure algorithms, each in one C++ file, and educational guides that explain h
 .\implementador.exe --login administrador catalogo --vehiculos vehiculos.csv --operarios operarios.csv
 ```
 
-The [implementation guide](docs/en/IMPLEMENTATION_GUIDE.md) explains each step, the account roles, how to use it from several office computers and what to do if something fails. The installer has no digital signature, so Windows may ask for **More info → Run anyway**. Before installing, check that the download is the published one: each file's SHA-256 hash is listed on the release page.
+The [implementation guide](paper/implementation_guide_en.pdf) explains each step, the account roles, how to use it from several office computers and what to do if something fails. The installer has no digital signature, so Windows may ask for **More info → Run anyway**. Before installing, check that the download is the published one: each file's SHA-256 hash is listed on the release page.
 
 ```powershell
 Get-FileHash .\ComercialPlanner-2.1.0-setup.exe -Algorithm SHA256
@@ -192,7 +192,7 @@ python herramientas/implementador.py inicial --usuario administrador --nombre "Y
 
 | If you want to… | Use | More information |
 |---|---|---|
-| Plan the daily operation with a map, windows and 3D view | The **Planner** | [Implementation guide](docs/en/IMPLEMENTATION_GUIDE.md) |
+| Plan the daily operation with a map, windows and 3D view | The **Planner** | [Implementation guide](paper/implementation_guide_en.pdf) |
 | Connect your ERP, WMS or TMS | The **local API**: receives waybills, windows and fleet; returns routes, schedules and loading | [Local API](docs/en/API_LOCAL.md) |
 | Solve a Solomon or Homberger instance | `python -m lattimex vrptw C101.txt --time 10` | [SENDA-TW guide](paper/senda_tw_guide_en.pdf) |
 | Solve a CVRPLIB instance | `python -m lattimex cvrp X-n101-k25.vrp --time 4` | [SENDA5](docs/en/SENDA5.md) |

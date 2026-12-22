@@ -27,10 +27,10 @@ else { Write-Host "Aplicación lista en dist\ComercialPlanner\. Instale Inno Set
 & $Py -m PyInstaller --noconfirm --clean --distpath dist\usb --workpath build\pyinstaller_impl packaging\windows\implementador.spec
 if ($LASTEXITCODE -ne 0) { throw "Falló PyInstaller (implementador)." }
 # 6. Armar la USB: instalador, guía y (si existe en este equipo) el mapa ya preparado.
-Copy-Item docs\GUIA_IMPLEMENTACION.md dist\usb -Force
+Copy-Item paper\guia_implementacion.pdf, paper\implementation_guide_en.pdf dist\usb -Force
 Get-ChildItem dist\ComercialPlanner-*-setup.exe | Sort-Object LastWriteTime | Select-Object -Last 1 | Copy-Item -Destination dist\usb -Force
 $Mapas = Join-Path $env:LOCALAPPDATA "ComercialPlanner\data\maps"
 if (Test-Path $Mapas) { New-Item -ItemType Directory -Force dist\usb\mapas | Out-Null; Copy-Item "$Mapas\*" dist\usb\mapas -Force }
 New-Item -ItemType Directory -Force dist\usb\implementador\plantillas | Out-Null
 Copy-Item herramientas\plantillas\*.csv dist\usb\implementador\plantillas -Force
-Copy-Item herramientas\LEEME.md, herramientas\PROMPT_IMAGEN_UNIDAD.md, docs\ESPECIFICACION_IMAGENES.md, docs\ESPECIFICACION_MODELO_3D.md dist\usb\implementador -Force
+Copy-Item herramientas\LEEME.md, herramientas\PROMPT_IMAGEN_UNIDAD.md, docs\ESPECIFICACION_IMAGENES.md, docs\ESPECIFICACION_MODELO_3D.md, paper\guia_implementacion.pdf, paper\implementation_guide_en.pdf dist\usb\implementador -Force

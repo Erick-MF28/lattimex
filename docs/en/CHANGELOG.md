@@ -9,6 +9,10 @@
 - The route detail tells you when a vehicle can leave later and return at the same time, for example "It can leave at 08:35 and still return at the same time, avoiding 35 min of waiting". It does not change the departure you chose.
 - With a mixed fleet and no time windows, departure and return times now come from the engine instead of an estimate.
 
+**Documentation**
+
+- [Implementation guide as a PDF](../../paper/implementation_guide_en.pdf), with contents, screenshots and a checklist.
+
 **Engine**
 
 - **Long items:** reinsertion that considers the load while assigning stops (`native/reinsert3d.cpp`), plus side-by-side loading.

@@ -1,8 +1,8 @@
 # Guía de implementación · Comercial Planner 2.1.0
 
-**Actualización a 2.1.0.** Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
+**Actualización a 2.1.0.** Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa: en la ventana de Comercial Planner pulse **Mapa…** y después **Preparar mapa**. Así las rutas respetan los sentidos de circulación. Los mapas anteriores siguen abriendo, pero sus rutas quedan pendientes de revisión.
 
-[English](en/IMPLEMENTATION_GUIDE.md)
+📄 [Descargar esta guía en PDF](../paper/guia_implementacion.pdf) · [English](en/IMPLEMENTATION_GUIDE.md)
 
 Esta guía lleva a un equipo con Windows desde cero hasta la primera operación optimizada: instalar el Planner, crear las cuentas, dar de alta los centros de distribución, preparar el mapa, cargar la flota y los operarios, y, si hace falta, abrirlo a otras computadoras de la oficina. La puede seguir el propio usuario o la persona que haga la implementación en una empresa.
 
@@ -14,7 +14,7 @@ Todo se ejecuta en su computadora. Los datos se guardan en `%LOCALAPPDATA%\Comer
 |---|---|---|
 | `ComercialPlanner-2.1.0-setup.exe` | Instala el Planner, el servidor local y el motor | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
 | `implementador-2.1.0-windows.zip` | Herramienta de configuración: cuentas, CEDIS, mapa, catálogo, imágenes, correo y red | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
-| Sus CSV de unidades y operarios | Catálogo de la flota | Plantillas en `herramientas/plantillas/` |
+| Sus CSV de unidades y operarios | Catálogo de la flota | Plantillas en la carpeta `plantillas` de la herramienta |
 
 Requisitos: Windows 10 u 11 de 64 bits y un navegador actual (Edge, Chrome o Firefox). Para descargar el mapa de su ciudad se necesita internet una sola vez.
 
@@ -133,7 +133,7 @@ Cinco intentos fallidos bloquean al usuario 15 minutos.
 
 ### 6.1 Catálogo
 
-Prepare los CSV con las plantillas de `herramientas/plantillas/` (encabezados sin acentos; separador coma o punto y coma). Primero revíselos y después cárguelos:
+Prepare los CSV con las plantillas de la carpeta `plantillas` de la herramienta (encabezados sin acentos; separador coma o punto y coma). Primero revíselos y después cárguelos:
 
 ```powershell
 .\implementador.exe catalogo --vehiculos C:\datos\vehiculos.csv --operarios C:\datos\operarios.csv --probar
@@ -145,7 +145,7 @@ Prepare los CSV con las plantillas de `herramientas/plantillas/` (encabezados si
 | `vehiculos.csv` | nombre*, placa, marca, modelo, anio, largo_cm*, ancho_cm*, alto_cm* (interior de la caja), capacidad_pct, carga_kg*, km_por_litro*, puertas (trasera lateral_izq lateral_der), seguro_anual, amortizacion_mensual, mantenimiento_km, combustible (regular, premium o diesel) |
 | `operarios.csv` | nombre*, celular, costo_jornada, emergencia, nss (11 dígitos), tipo_sangre (O+, A-, …) |
 
-El costo del operario en cada ruta es `costo_jornada ÷ 8` por las horas en ruta. `herramientas/LEEME.md` trae instrucciones para pedirle a una IA que convierta sus hojas a estos formatos.
+El costo del operario en cada ruta es `costo_jornada ÷ 8` por las horas en ruta. El archivo `LEEME.md` de la herramienta trae instrucciones para pedirle a una IA que convierta sus hojas a estos formatos.
 
 ### 6.2 Imágenes y modelos 3D (opcional)
 
@@ -178,7 +178,7 @@ Use la IP fija de ese equipo (en PowerShell, `ipconfig` → «Dirección IPv4»)
 ## 8. Primera operación
 
 1. **Guías › Nueva operación:** elija el CEDIS e importe un CSV con la plantilla que se descarga ahí, o capture las guías a mano. Cada guía lleva coordenadas, uno o varios paquetes (medidas, peso, cantidad, frágil, apilable, vertical) y, si quiere, una ventana de entrega (`ventana_inicio`, `ventana_fin`) y minutos de servicio.
-2. **Optimización:** elija unidades, hora de salida y operarios, y pulse **Optimizar**. Sin ventanas rutea SENDA5; si alguna guía tiene ventana, rutea SENDA-TW. Las guías que no se pueden entregar se informan con su motivo y dos opciones: agregar una unidad o dejarlas para la siguiente operación.
+2. **Optimización:** elija unidades, hora de salida y operarios, y pulse **Optimizar**. En la selección de unidades, **Uso de flota** indica si deben salir todas las elegidas o si puede sobrar alguna, y **Exigir orden de descarga** evita mover cajas de otras entregas. El detalle de cada ruta avisa si la unidad puede salir más tarde y volver a la misma hora. Las guías que no se pueden entregar se informan con su motivo y dos opciones: agregar una unidad o dejarlas para la siguiente operación.
 3. **Carga y despacho:** asigne un operario por ruta, emita la asignación (folio A), revise el acomodo 3D e imprima la hoja de carga (posición de cada caja por tramo, carril y nivel) y la hoja de descarga.
 4. **Historial:** corridas, documentos, archivos y la bitácora con su comprobación de integridad.
 

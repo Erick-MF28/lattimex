@@ -1,8 +1,8 @@
 # Implementation guide · Comercial Planner 2.1.0
 
-**Upgrading to 2.1.0.** If you come from 2.0.12 or earlier, rebuild the map from OSM to apply one-way rules. Older maps still open and plans generated with them require review.
+**Upgrading to 2.1.0.** If you come from 2.0.12 or earlier, rebuild the map: in the Comercial Planner window click **Map…** and then **Prepare map**. Routes will then follow one-way streets. Older maps still open, but their routes stay pending review.
 
-[Español](../GUIA_IMPLEMENTACION.md)
+📄 [Download this guide as a PDF](../../paper/implementation_guide_en.pdf) · [Español](../GUIA_IMPLEMENTACION.md)
 
 This guide takes a Windows computer from scratch to the first optimized operation: install the Planner, create the accounts, register the distribution centers, prepare the map, load the fleet and the drivers, and, if needed, open it to other computers in the office. Users can follow it on their own, or the person implementing it in a company can.
 
@@ -16,7 +16,7 @@ Everything runs on your computer. Data is stored in `%LOCALAPPDATA%\ComercialPla
 |---|---|---|
 | `ComercialPlanner-2.1.0-setup.exe` | Installs the Planner, the local server and the engine | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
 | `implementador-2.1.0-windows.zip` | Setup tool: accounts, depots, map, catalog, images, e-mail and network | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
-| Your vehicle and driver CSV files | Fleet catalog | Templates in `herramientas/plantillas/` |
+| Your vehicle and driver CSV files | Fleet catalog | Templates in the `plantillas` folder of the tool |
 
 Requirements: 64-bit Windows 10 or 11 and a current browser (Edge, Chrome or Firefox). Downloading your city map requires internet once.
 
@@ -135,7 +135,7 @@ Five failed attempts lock the user for 15 minutes.
 
 ### 6.1 Catalog
 
-Prepare the CSV files with the templates in `herramientas/plantillas/` (headers without accents; comma or semicolon separator). Check them first, then load them:
+Prepare the CSV files with the templates in the `plantillas` folder of the tool (headers without accents; comma or semicolon separator). Check them first, then load them:
 
 ```powershell
 .\implementador.exe catalogo --vehiculos C:\data\vehiculos.csv --operarios C:\data\operarios.csv --probar
@@ -147,7 +147,7 @@ Prepare the CSV files with the templates in `herramientas/plantillas/` (headers 
 | `vehiculos.csv` | nombre*, placa, marca, modelo, anio, largo_cm*, ancho_cm*, alto_cm* (cargo box interior), capacidad_pct, carga_kg*, km_por_litro*, puertas (trasera lateral_izq lateral_der), seguro_anual, amortizacion_mensual, mantenimiento_km, combustible (regular, premium or diesel) |
 | `operarios.csv` | nombre*, celular, costo_jornada, emergencia, nss (11 digits), tipo_sangre (O+, A-, …) |
 
-A driver's cost on each route is `costo_jornada ÷ 8` times the hours on the route. `herramientas/LEEME.md` has prompts for asking an AI to convert your spreadsheets to these formats.
+A driver's cost on each route is `costo_jornada ÷ 8` times the hours on the route. The `LEEME.md` file of the tool has prompts for asking an AI to convert your spreadsheets to these formats.
 
 ### 6.2 Images and 3D models (optional)
 
@@ -180,7 +180,7 @@ Use that computer's fixed IP (`ipconfig` → "IPv4 Address"). Restart Comercial 
 ## 8. First operation
 
 1. **Guías › Nueva operación (Waybills › New operation):** choose the depot and import a CSV with the template downloadable there, or enter waybills by hand. Each waybill has coordinates, one or more packages (dimensions, weight, quantity, fragile, stackable, upright) and, optionally, a delivery window (`ventana_inicio`, `ventana_fin`) and service minutes.
-2. **Optimización (Optimization):** choose vehicles, departure time and drivers, and click **Optimizar**. Without windows SENDA5 does the routing; if any waybill has a window, SENDA-TW does. Waybills that cannot be delivered are reported with their reason and two options: add a vehicle or leave them for the next operation.
+2. **Optimización (Optimization):** choose vehicles, departure time and drivers, and click **Optimizar**. When you select vehicles, **Fleet use** sets whether all of them must go out or some may stay, and **Require unloading order** avoids moving boxes that belong to other stops. The route detail tells you if a vehicle can leave later and return at the same time. Waybills that cannot be delivered are reported with their reason and two options: add a vehicle or leave them for the next operation.
 3. **Carga y despacho (Loading and dispatch):** assign a driver per route, issue the assignment (folio A), check the 3D loading plan and print the loading sheet (position of each box by section, lane and level) and the unloading sheet.
 4. **Historial (History):** runs, documents, files and the audit log with its integrity check.
 

@@ -10,7 +10,7 @@ abre el Planner en el navegador, en `http://127.0.0.1:8770/`.
 - Incluye Python, el motor compilado (SENDA5, SENDA-TW, P3L y H4) y sus dependencias.
 - Los datos quedan en `%LOCALAPPDATA%\ComercialPlanner` y no se envían a ningún servidor.
 - Las cuentas, los CEDIS, el catálogo y el modo red se configuran con `implementador.exe`
-  ([guía de implementación](../../docs/GUIA_IMPLEMENTACION.md)).
+  ([guía de implementación](../../paper/guia_implementacion.pdf)).
 
 ## Construir el instalador y la herramienta
 
@@ -38,7 +38,7 @@ Planner in the browser at `http://127.0.0.1:8770/`.
 - Bundles Python, the compiled engine (SENDA5, SENDA-TW, P3L and H4) and its dependencies.
 - Data lives in `%LOCALAPPDATA%\ComercialPlanner` and is never sent to a server.
 - Accounts, depots, catalog and network mode are set up with `implementador.exe`
-  ([implementation guide](../../docs/en/IMPLEMENTATION_GUIDE.md)).
+  ([implementation guide](../../paper/implementation_guide_en.pdf)).
 
 Build both with `packaging\windows\build_comercial.ps1` (Python 3.11; Inno Setup 6 for the setup file).
 The same window is available without the installer: `python -m lattimex app`.

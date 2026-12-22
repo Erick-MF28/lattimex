@@ -4,7 +4,7 @@
 
 El instalador sólo trae el Planner. Todo lo que configura el equipo (cuentas, plaza, CEDIS, mapa, correo, red, catálogo,
 imágenes) se hace con `implementador.exe` (en los Releases de GitHub) o con `python herramientas/implementador.py` desde
-el repositorio. Guía paso a paso: [docs/GUIA_IMPLEMENTACION.md](../docs/GUIA_IMPLEMENTACION.md).
+el repositorio. Guía paso a paso: `guia_implementacion.pdf`, en esta misma carpeta o en [paper/](../paper/guia_implementacion.pdf) del repositorio.
 
 ## 0. Orden de una instalación
 

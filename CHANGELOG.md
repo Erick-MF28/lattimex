@@ -9,6 +9,10 @@
 - El detalle de la ruta avisa cuando la unidad puede salir más tarde y volver a la misma hora, por ejemplo «Puede salir a las 08:35 y regresar a la misma hora: evita 35 min de espera». No cambia la salida elegida.
 - Con flota mixta sin ventanas, la salida y el regreso son los calculados por el motor y no un estimado.
 
+**Documentación**
+
+- [Guía de implementación en PDF](paper/guia_implementacion.pdf), con índice, capturas y lista de revisión.
+
 **Motor**
 
 - **Piezas largas:** reinserción que considera la carga desde el reparto (`native/reinsert3d.cpp`) y acomodo lateral.

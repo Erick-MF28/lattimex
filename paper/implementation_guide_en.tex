@@ -1,0 +1,441 @@
+% =========================================================================
+% Guía de implementación de Comercial Planner (repositorio LATTIMEX)
+% SPDX-License-Identifier: CC-BY-4.0
+% GENERADO por paper/guia_implementacion.py desde docs/en/IMPLEMENTATION_GUIDE.md. No editar a mano.
+% =========================================================================
+\documentclass[11pt,a4paper]{article}
+\input{glyphtounicode}\pdfgentounicode=1
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\DisableLigatures{encoding=T1,family=tt*}
+\DeclareMicrotypeSet*[protrusion]{sincodigo}{encoding=*,family={rm*,sf*}}
+\usepackage{etoolbox}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+
+% --- Recuadros de las guías anteriores ------------------------------------
+\definecolor{sendared}{RGB}{210,75,50}
+\definecolor{sendagreen}{RGB}{11,131,96}
+\newtcolorbox{aviso}{enhanced,breakable,colback=sendagreen!6,colframe=sendagreen!70!black,
+  fonttitle=\bfseries,title={If you are upgrading},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{precaucion}{enhanced,breakable,colback=sendared!6,colframe=sendared!85!black,
+  fonttitle=\bfseries,title={Warning},left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{comando}{enhanced,colback=gray!6,colframe=gray!60!black,fonttitle=\bfseries\small,
+  title={PowerShell},left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\ttfamily\footnotesize,before upper=\raggedright\parindent0pt}
+\newcommand{\codigo}[1]{{\ttfamily\small #1}}
+\emergencystretch=2em
+
+\title{\textbf{Comercial Planner implementation guide}\\[0.4em]
+\large From the installer to the first optimized operation:\\ accounts, depots, map, fleet and network}
+\author{Erick Martínez\\
+\small LATTIMEX \textperiodcentered{} Querétaro, Mexico\\
+\small \texttt{contacto@lattimex.com} \textperiodcentered{} \texttt{https://lattimex.com}}
+\date{December 2026 \textperiodcentered{} version 2.1.0}
+\hypersetup{pdftitle={Comercial Planner implementation guide 2.1.0},pdfauthor={Erick Martínez (LATTIMEX)}}
+
+% Salta de página sólo si queda menos espacio del indicado.
+\newcommand{\reserva}[1]{\par\penalty0\begingroup\dimen0=\pagegoal\advance\dimen0-\pagetotal
+  \ifdim\dimen0<#1\relax\ifdim\dimen0>0pt\vfil\break\fi\fi\endgroup}
+
+\makeatletter
+\patchcmd{\l@section}{1.0em}{.42em}{}{}
+\patchcmd{\l@section}{1.5em}{1.9em}{}{}
+\def\ps@licenciaguia{%
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\vtop{\offinterlineskip%
+    \hbox to\textwidth{\hfil\thepage\hfil}%
+    \vskip5pt
+    \hbox to\textwidth{\hfil\scriptsize\textcopyright{} 2026 Erick Martínez (LATTIMEX).
+      CC BY 4.0: \url{https://creativecommons.org/licenses/by/4.0/}\hfil}}}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+
+\begin{document}
+\maketitle
+\thispagestyle{licenciaguia}
+
+\begin{abstract}
+\setlength{\parskip}{4pt}
+This guide takes a Windows computer from scratch to the first optimized operation: install the Planner, create the accounts, register the distribution centers, prepare the map, load the fleet and the drivers, and, if needed, open it to other computers in the office. Users can follow it on their own, or the person implementing it in a company can.
+
+Everything runs on your computer. Data is stored in \codigo{\%LOCALAPPDATA\%\textbackslash{}\allowbreak{}ComercialPlanner} and is never sent to a server.
+\end{abstract}
+
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+\begin{aviso}
+If you come from 2.0.12 or earlier, rebuild the map: in the Comercial Planner window click \textbf{Map...} and then \textbf{Prepare map}. Routes will then follow one-way streets. Older maps still open, but their routes stay pending review.
+\end{aviso}
+
+The Planner's interface is in English or Spanish (ES | EN in the top bar; the first time it follows the browser or Windows language). Setup-tool commands, options and CSV column names are in Spanish and are shown exactly as the software expects them; the tool's messages follow the Windows language, or set \codigo{LTX\_\allowbreak{}LANG=en}.
+
+
+\noindent Commands are typed in PowerShell. When a command is long, its line ends with a backtick (\codigo{\textasciigrave{}}) and continues on the next one: copy all of its lines.
+
+\setcounter{section}{-1}
+\section{What you need}\label{sec:0}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.267\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.382\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.351\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose} & \textbf{Where} \\ \midrule
+\codigo{ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe} & Installs the Planner, the local server and the engine & \href{https://github.com/Erick-MF28/lattimex/releases}{Releases} \\ \addlinespace[3pt]
+\codigo{implementador-{}\allowbreak{}2.1.0-{}\allowbreak{}windows.zip} & Setup tool: accounts, depots, map, catalog, images, e-mail and network & \href{https://github.com/Erick-MF28/lattimex/releases}{Releases} \\ \addlinespace[3pt]
+Your vehicle and driver CSV files & Fleet catalog & Templates in the \codigo{plantillas} folder of the tool \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+Requirements: 64-bit Windows 10 or 11 and a current browser (Edge, Chrome or Firefox). Downloading your city map requires internet once.
+
+To build from source instead, see \href{https://github.com/Erick-MF28/lattimex/blob/main/packaging/windows/README.md}{Windows packaging}: \codigo{packaging\textbackslash{}\allowbreak{}windows\textbackslash{}\allowbreak{}build\_\allowbreak{}comercial.ps1} produces the same installer and tool.
+
+\reserva{10\baselineskip}
+
+\section{Install the Planner}\label{sec:1}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item Sign in to Windows with the account of the person who will use the Planner. Installation is per Windows user.
+
+\item \raggedright Check the download: in PowerShell, \codigo{Get-{}\allowbreak{}FileHash\ \allowbreak{}.\textbackslash{}\allowbreak{}ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe} must give the SHA-256 hash published on the release page. If it does not match, do not install it.
+
+\item Run \codigo{ComercialPlanner-{}\allowbreak{}2.1.0-{}\allowbreak{}setup.exe}. The installer has no digital signature; if Windows shows ``Windows protected your PC'', click \textbf{More info $\rightarrow$ Run anyway}.
+
+\item Open \textbf{Comercial Planner} from the Start menu. A small window starts the local engine.
+
+\item \textbf{Map:} choose your city or adjust the box and click \textbf{Preparar mapa} (Prepare map). It takes a few minutes and is done once. Streets come from OpenStreetMap.
+
+\item The browser opens \codigo{http:/\allowbreak{}/\allowbreak{}127.0.0.1:8770/\allowbreak{}} and says ``Este equipo todavía no está configurado'' (this computer is not configured yet). That is expected: there are no accounts yet.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.4\textwidth]{figuras/implementacion/inicio_en.jpg}}}
+\caption{First start: the Planner is running and has no accounts yet.}
+\end{figure}
+
+\end{enumerate}
+
+\textbf{To upgrade} from an earlier version, close Comercial Planner and run the new installer with the same Windows account. Your operations are kept.
+
+\reserva{10\baselineskip}
+
+\section{Open the setup tool}\label{sec:2}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item Unzip \codigo{implementador-{}\allowbreak{}2.1.0-{}\allowbreak{}windows.zip} into a folder, for example \codigo{C:\textbackslash{}\allowbreak{}implementador} or a USB drive.
+
+\item In File Explorer, open that folder, click the address bar, type \codigo{powershell} and press Enter.
+
+\item Try \codigo{.\textbackslash{}\allowbreak{}implementador.exe\ \allowbreak{}-{}-{}help}. It lists the commands. In PowerShell always prefix \codigo{.\textbackslash{}\allowbreak{}}.
+
+\end{enumerate}
+
+When the tool asks for a password, what you type is not shown. Type it and press Enter.
+
+\reserva{12\baselineskip}
+
+\section{Create the first account}\label{sec:3}
+
+The Planner must have been opened at least once (step 1). This is the only command that needs no session: it writes directly to the computer's database.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ inicial\ -{}-{}usuario\ administrador\ -{}-{}nombre\ \textquotedbl{}Your\ name\textquotedbl{}\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}correo\ you@yourcompany.com}
+\end{comando}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item The tool prints a temporary password. Do not save it in a file on the computer.
+
+\item Reload the browser (F5) and sign in as \codigo{administrador} with that password.
+
+\item The Planner asks for a new password: at least 10 characters, with letters and numbers or symbols.
+
+\end{enumerate}
+
+This account has the \textbf{implementador} role: it is the only one that manages accounts. If the command says an implementer is already active, the computer was already configured. If you lost the password, \codigo{inicial\ \allowbreak{}-{}-{}usuario\ \allowbreak{}administrador2\ \allowbreak{}-{}-{}nombre\ \allowbreak{}\textquotedbl{}Your\ \allowbreak{}name\textquotedbl{}\ \allowbreak{}-{}-{}forzar} creates another implementer account; then deactivate the old one with \codigo{-{}-{}login\ \allowbreak{}administrador2\ \allowbreak{}cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}administrador\ \allowbreak{}-{}-{}baja}.
+
+\reserva{10\baselineskip}
+
+\section{Computer settings}\label{sec:4}
+
+From here on the Planner must be open and every command takes \codigo{-{}-{}login\ \allowbreak{}administrador}. The tool asks for your password on each command, and every change is logged under your name.
+
+\reserva{12\baselineskip}
+
+\subsection{Waybill prefix}\label{sec:4.1}
+
+Waybills are numbered \codigo{G-{}\allowbreak{}PLAZA-{}\allowbreak{}DDMMYY-{}\allowbreak{}NNNNN}. The default prefix is \codigo{QRO}. Change it before loading waybills if you operate in another city (letters or digits, up to 6):
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ plaza\ MTY}
+\end{comando}
+
+\reserva{13\baselineskip}
+
+\subsection{Distribution centers (depots)}\label{sec:4.2}
+
+Register each center routes leave from once. When creating an operation you pick it from a list.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ cedis\ -{}-{}nuevo\ \textquotedbl{}CEDI\ Centro\textquotedbl{}\ -{}-{}lat\ 20.5888\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}lng\ -{}100.3899\ -{}-{}direccion\ \textquotedbl{}100\ Example\ Ave.,\ Querétaro\textquotedbl{}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ cedis}
+\end{comando}
+
+Coordinates in decimal degrees. Several at once: \codigo{cedis\ \allowbreak{}-{}-{}csv\ \allowbreak{}cedis.csv} with columns \codigo{nombre,\allowbreak{}direccion,\allowbreak{}latitud,\allowbreak{}longitud}. To fix one: \codigo{cedis\ \allowbreak{}-{}-{}cambiar\ \allowbreak{}\textquotedbl{}CEDI\ \allowbreak{}Centro\textquotedbl{}\ \allowbreak{}-{}-{}lat\ \allowbreak{}...\ \allowbreak{}-{}-{}lng\ \allowbreak{}...}. To remove it from the list: \codigo{cedis\ \allowbreak{}-{}-{}baja\ \allowbreak{}\textquotedbl{}CEDI\ \allowbreak{}Centro\textquotedbl{}} (past operations keep their data).
+
+\reserva{15\baselineskip}
+
+\subsection{Map extent}\label{sec:4.3}
+
+Waybills and depots must fall inside the downloaded map; outside it there are no streets to measure distances. In Optimization the area is drawn as a dashed box and waybills outside it are shown in red.
+
+\begin{comando}
+\mbox{\textcolor{black!55}{\#\ current\ map\ and\ its\ box}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa}\\
+\mbox{\textcolor{black!55}{\#\ 5\ km\ more\ on\ each\ side}}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa\ -{}-{}ampliar-{}km\ 5}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ mapa\ -{}-{}bbox\ 20.50,-{}100.52,20.76,-{}100.28\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ queretaro}
+\end{comando}
+
+\codigo{-{}-{}bbox} is south, west, north, east. It needs internet and takes a few minutes. When done, close and reopen Comercial Planner. The \textbf{Mapa...} button in the Comercial Planner window does the same without a console.
+
+\reserva{12\baselineskip}
+
+\subsection{E-mail for password recovery (optional)}\label{sec:4.4}
+
+Without e-mail, forgotten passwords are reset with the tool (section~\ref{sec:5.3}). With a notification mailbox:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ smtp\ -{}-{}host\ smtp.yourcompany.com\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}puerto\ 587\ -{}-{}cuenta\ alerts@yourcompany.com}
+\end{comando}
+
+It asks for two passwords: yours for the Planner and the mailbox's. Gmail and Microsoft 365 require an ``app password''.
+
+\reserva{9\baselineskip}
+
+\section{User accounts}\label{sec:5}
+
+\reserva{9\baselineskip}
+
+\subsection{Roles}\label{sec:5.1}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.330\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.670\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Role (\codigo{-{}-{}rol})} & \textbf{Can do} \\ \midrule
+\codigo{admin} \textperiodcentered{} Administration & Fleet, drivers, fuel and work day. Also plans and dispatches. Sees users but cannot change them. \\ \addlinespace[3pt]
+\codigo{planeacion} \textperiodcentered{} Planning & Creates operations, loads and edits waybills, optimizes. \\ \addlinespace[3pt]
+\codigo{despacho} \textperiodcentered{} Dispatch & Assigns drivers to routes, issues the assignment (folio A) and prints loading and unloading sheets. \\ \addlinespace[3pt]
+\codigo{consulta} \textperiodcentered{} Read-only & Views only. \\ \addlinespace[3pt]
+\codigo{implementador} & Everything, including the tool. The only role that creates, changes or deactivates accounts. \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+Create one account per person: the audit log records who did what.
+
+\reserva{13\baselineskip}
+
+\subsection{Create each account}\label{sec:5.2}
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ ana.lopez\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ \textquotedbl{}Ana\ López\textquotedbl{}\ -{}-{}rol\ admin\ -{}-{}correo\ ana@yourcompany.com}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ luis.perez\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}nombre\ \textquotedbl{}Luis\ Pérez\textquotedbl{}\ -{}-{}rol\ planeacion}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ usuario\ -{}-{}nuevo\ patio\ -{}-{}nombre\ \textquotedbl{}Jorge\ Ruiz\textquotedbl{}\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}rol\ despacho}
+\end{comando}
+
+Each command prints a temporary password. Hand it over in person; the Planner forces a change on first sign-in. To change role, name or e-mail: \codigo{cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez\ \allowbreak{}-{}-{}rol\ \allowbreak{}planeacion}. To deactivate: \codigo{cuenta\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez\ \allowbreak{}-{}-{}baja} (and \codigo{-{}-{}alta} to reactivate); the account is not deleted, so its history is kept.
+
+\reserva{10\baselineskip}
+
+\subsection{Forgotten password}\label{sec:5.3}
+
+\begin{itemize}[leftmargin=1.7em,itemsep=2pt]
+
+\item With e-mail configured: ``¿Olvidó su contraseña?'' on the sign-in screen sends a 6-digit code.
+
+\item \raggedright Without e-mail: \codigo{.\textbackslash{}\allowbreak{}implementador.exe\ \allowbreak{}-{}-{}login\ \allowbreak{}administrador\ \allowbreak{}restablecer\ \allowbreak{}-{}-{}objetivo\ \allowbreak{}ana.lopez}.
+
+\end{itemize}
+
+Five failed attempts lock the user for 15 minutes.
+
+\reserva{9\baselineskip}
+
+\section{Fleet, drivers and images}\label{sec:6}
+
+\reserva{13\baselineskip}
+
+\subsection{Catalog}\label{sec:6.1}
+
+Prepare the CSV files with the templates in the \codigo{plantillas} folder of the tool (headers without accents; comma or semicolon separator). Check them first, then load them:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ catalogo\ -{}-{}vehiculos\ C:\textbackslash{}data\textbackslash{}vehiculos.csv\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}operarios\ C:\textbackslash{}data\textbackslash{}operarios.csv\ -{}-{}probar}\\
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ catalogo\ -{}-{}vehiculos\ C:\textbackslash{}data\textbackslash{}vehiculos.csv\ \textasciigrave{}}\\
+\mbox{\ \ \ \ -{}-{}operarios\ C:\textbackslash{}data\textbackslash{}operarios.csv}
+\end{comando}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.198\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.802\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{File} & \textbf{Columns (* required)} \\ \midrule
+\codigo{vehiculos.csv} & nombre*, placa, marca, modelo, anio, largo\_cm*, ancho\_cm*, alto\_cm* (cargo box interior), capacidad\_pct, carga\_kg*, km\_por\_litro*, puertas (trasera lateral\_izq lateral\_der), seguro\_anual, amortizacion\_mensual, mantenimiento\_km, combustible (regular, premium or diesel) \\ \addlinespace[3pt]
+\codigo{operarios.csv} & nombre*, celular, costo\_jornada, emergencia, nss (11 digits), tipo\_sangre (O+, A-, ...) \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+A driver's cost on each route is \codigo{costo\_\allowbreak{}jornada\ \allowbreak{}$\div$\ \allowbreak{}8} times the hours on the route. The \codigo{LEEME.md} file of the tool has prompts for asking an AI to convert your spreadsheets to these formats.
+
+\reserva{11\baselineskip}
+
+\subsection{Images and 3D models (optional)}\label{sec:6.2}
+
+A folder with \codigo{unidades\textbackslash{}\allowbreak{}<plate>.png} (or \codigo{.webp}) and \codigo{operarios\textbackslash{}\allowbreak{}<phone>.jpg}:
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ imagenes\ C:\textbackslash{}data\textbackslash{}images}
+\end{comando}
+
+Each vehicle image can be accompanied by \codigo{<plate>.glb}, a 3D model that Fleet › Vehicles shows and lets you rotate. Requirements in \href{https://github.com/Erick-MF28/lattimex/blob/main/docs/ESPECIFICACION_MODELO_3D.md}{ESPECIFICACION\_MODELO\_3D.md} and \href{https://github.com/Erick-MF28/lattimex/blob/main/docs/ESPECIFICACION_IMAGENES.md}{ESPECIFICACION\_IMAGENES.md} (Spanish). Driver photos only with their written consent.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/flota-3d.jpg}}}
+\caption{Fleet › Vehicles: a vehicle with its cargo box and 3D model (Spanish interface).}
+\end{figure}
+
+\reserva{10\baselineskip}
+
+\subsection{In the Planner}\label{sec:6.3}
+
+\begin{itemize}[leftmargin=1.7em,itemsep=2pt]
+
+\item \textbf{Flota › Combustible (Fleet › Fuel):} price per liter of each type (or ``Automático'', which looks up the public CRE prices near the depot; Mexico only).
+
+\item \textbf{Flota › Jornada (Fleet › Work day):} departure, return, average speed and service minutes per stop. With delivery windows, travel time is estimated as distance $\div$ average speed (the map has no traffic data).
+
+\end{itemize}
+
+\reserva{12\baselineskip}
+
+\section{Several computers (optional)}\label{sec:7}
+
+Only if other office PCs must use this Planner. The computer holding the data acts as the server and must be on.
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ red\ -{}-{}activar\ -{}-{}hosts\ 192.168.1.20}
+\end{comando}
+
+Use that computer's fixed IP (\codigo{ipconfig} $\rightarrow$ ``IPv4 Address''). Restart Comercial Planner and, when Windows asks, allow access on private networks only. On the other PCs just open \codigo{http:/\allowbreak{}/\allowbreak{}192.168.1.20:8770/\allowbreak{}} and sign in.
+
+\begin{precaucion}
+Do not expose port 8770 to the internet. The connection is unencrypted HTTP meant for the internal network only. To turn network mode off: \codigo{red\ \allowbreak{}-{}-{}desactivar} and restart the Planner.
+\end{precaucion}
+
+\reserva{12\baselineskip}
+
+\section{First operation}\label{sec:8}
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=2pt]
+
+\item \textbf{Guías › Nueva operación (Waybills › New operation):} choose the depot and import a CSV with the template downloadable there, or enter waybills by hand. Each waybill has coordinates, one or more packages (dimensions, weight, quantity, fragile, stackable, upright) and, optionally, a delivery window (\codigo{ventana\_\allowbreak{}inicio}, \codigo{ventana\_\allowbreak{}fin}) and service minutes.
+
+\item \textbf{Optimización (Optimization):} choose vehicles, departure time and drivers, and click \textbf{Optimizar}. When you select vehicles, \textbf{Fleet use} sets whether all of them must go out or some may stay, and \textbf{Require unloading order} avoids moving boxes that belong to other stops. The route detail tells you if a vehicle can leave later and return at the same time. Waybills that cannot be delivered are reported with their reason and two options: add a vehicle or leave them for the next operation.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/rutas-mapa.jpg}}}
+\caption{Optimization: routes on real streets, with vehicle, driver, cost and load. Demo data, Spanish interface. Tiles \textcopyright{} Esri; streets \textcopyright{} OpenStreetMap contributors.}
+\end{figure}
+
+\item \textbf{Carga y despacho (Loading and dispatch):} assign a driver per route, issue the assignment (folio A), check the 3D loading plan and print the loading sheet (position of each box by section, lane and level) and the unloading sheet.
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.72\textwidth]{figuras/implementacion/acomodo-3d.jpg}}}
+\caption{Loading and dispatch: checked 3D loading plan and unloading list per stop.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.4pt}\fcolorbox{black!25}{white}{\includegraphics[width=0.4\textwidth]{figuras/implementacion/hoja-carga.jpg}}}
+\caption{Numbered loading sheet: position of each box by section, lane and level.}
+\end{figure}
+
+\item \textbf{Historial (History):} runs, documents, files and the audit log with its integrity check.
+
+\end{enumerate}
+
+\reserva{11\baselineskip}
+
+\section{Check}\label{sec:9}
+
+\begin{comando}
+\mbox{.\textbackslash{}implementador.exe\ -{}-{}login\ administrador\ estado}
+\end{comando}
+
+It shows users, prefix, e-mail, network mode, vehicles, drivers, depots, the map in use and whether the audit log is intact. Checklist:
+
+\begin{itemize}[label=$\square$,leftmargin=1.7em,itemsep=2pt]
+
+\item Every person signed in and changed the temporary password.
+
+\item Vehicles with interior dimensions and fuel; drivers with phone numbers.
+
+\item Depots inside the map box.
+
+\item Fuel and work day reviewed.
+
+\item A test operation optimized, with its loading sheet printed.
+
+\item Audit log ``íntegra'' (intact).
+
+\end{itemize}
+
+\reserva{9\baselineskip}
+
+\section{Troubleshooting}\label{sec:10}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.413\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.587\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Message or symptom} & \textbf{What to do} \\ \midrule
+``No hay Planner en http://127.0.0.1:8770'' & Open Comercial Planner and wait until its window says ``Motor local listo'' (local engine ready). \\ \addlinespace[3pt]
+``No encuentro ...lattimex.sqlite3'' (on \codigo{inicial}) & The Planner was never opened with this Windows user. Open it once and retry. \\ \addlinespace[3pt]
+``implementador.exe is not recognized...'' & The \codigo{.\textbackslash{}\allowbreak{}} is missing or the console is not in the tool's folder. \\ \addlinespace[3pt]
+``Usuario o contraseña incorrectos'' & Check capitalization and that you use the new password, not the temporary one. \\ \addlinespace[3pt]
+Waybills in red in Optimization & They are outside the map: enlarge the extent (section~\ref{sec:4.3}). \\ \addlinespace[3pt]
+\bottomrule
+\end{tabular}
+\end{center}
+
+Need help implementing it in your company, connecting it to your ERP or training your team? Write to \href{mailto:contacto@lattimex.com}{contacto@lattimex.com}.
+
+\end{document}

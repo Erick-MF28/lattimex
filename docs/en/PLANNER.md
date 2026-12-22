@@ -6,7 +6,7 @@ Since version 2.0 the Planner ships in this repository (`lattimex/planner_v2/`) 
 server itself. No external page is needed. The interface is in English or Spanish: it follows the browser language and switches with **ES | EN** in the top bar.
 
 - **With the Windows installer:** open **Comercial Planner** from the Start menu; the browser opens
-  `http://127.0.0.1:8770/`. Step by step in the [implementation guide](IMPLEMENTATION_GUIDE.md).
+  `http://127.0.0.1:8770/`. Step by step in the [implementation guide](../../paper/implementation_guide_en.pdf).
 - **From source:** `python -m lattimex serve` and open `http://127.0.0.1:8765/`. Create the first account with
   `python herramientas/implementador.py inicial --usuario administrador --nombre "Your name" --datos data`.
 

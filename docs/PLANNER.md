@@ -6,7 +6,7 @@ Desde la versión 2.0, el Planner viene en este repositorio (`lattimex/planner_v
 servidor local. No hace falta abrir ninguna página externa.
 
 - **Con el instalador de Windows:** abra **Comercial Planner** desde el menú Inicio; el navegador se abre en
-  `http://127.0.0.1:8770/`. Paso a paso en la [guía de implementación](GUIA_IMPLEMENTACION.md).
+  `http://127.0.0.1:8770/`. Paso a paso en la [guía de implementación](../paper/guia_implementacion.pdf).
 - **Desde el código:** `python -m lattimex serve` y abra `http://127.0.0.1:8765/`. Cree la primera cuenta con
   `python herramientas/implementador.py inicial --usuario administrador --nombre "Su nombre" --datos data`.
 
