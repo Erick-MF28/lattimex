@@ -1,7 +1,7 @@
 # Arquitectura
 
-La versión 2.0.13 usa el motor `lattimex-engine-2.0.13`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
-entrega, SENDA-TW (`native/senda_tw_core.cpp`) con ventanas, y P3L con H4 de respaldo para el acomodo 3D.
+La versión 2.1.0 usa el motor `lattimex-engine-2.1.0`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
+entrega y con unidades iguales, SENDA-TW (`native/senda_tw_core.cpp`) con ventanas o con flota mixta, y P3L con H4 de respaldo para el acomodo 3D.
 [Resultados de SENDA5](SENDA5.md) · [guía de SENDA-TW](../paper/guia_senda_tw.pdf).
 
 *[English version](en/ARCHITECTURE.md)*
@@ -24,10 +24,12 @@ Planner (lattimex/planner_v2)               python -m lattimex serve  → lattim
                                                             │
                                                             ├── map_preparation.py  matriz vial del trabajo
                                                             └── engine_runtime.solve()
-                                                                  ├── ruteo SENDA5 (native/senda5_core.cpp) o SENDA-TW con ventanas (engine/ventanas.py)
+                                                                  ├── ruteo SENDA5 (native/senda5_core.cpp) o SENDA-TW con ventanas o flota mixta (engine/ventanas.py)
                                                                   ├── acomodo 3D P3L (native/p3l.cpp), H4 de respaldo (native/h4.cpp) + verificador estricto
                                                                   ├── R3L (sólo fleet_mode=up_to, instancias pequeñas)
                                                                   ├── mediación con flota fija
+                                                                  ├── reparación de la carga (plan_fisico.py, adaptativo.py, reinsert3d.py) y de la jornada (jornada_local.py)
+                                                                  ├── cierre del plan (engine/cierre.py)
                                                                   ├── plan de descarga por puertas
                                                                   └── verificación de la solución
 ```

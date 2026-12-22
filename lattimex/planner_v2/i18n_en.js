@@ -386,6 +386,7 @@ I18N.add({
 'HC pendiente':'HC pending','HD pendiente':'HD pending','Hola {},':'Hi {},','Horas extra':'Overtime','Lado conductor':'Driver side','Llegada':'Arrival','Medidas (cm)':'Size (cm)','Nota':'Note',
 'Plantilla CSV':'CSV template','Respaldo':'Backup','Resultado':'Result','Resultados ·':'Results ·','Ruteo y acomodo 3D':'Routing and 3D loading',
 'lado derecho':'right side','lado izquierdo (A)':'left side (A)','◀ CABINA':'◀ CAB','◀ CABINA · piso':'◀ CAB · floor','· espera {n} min':'· wait {} min',
+'Puede salir a las':'It can leave at','y regresar a la misma hora: evita':'and still return at the same time, avoiding','min de espera.':'min of waiting.',
 /* avisos del motor (advertencias de la corrida) */
 'La ruta más corta para las unidades elegidas se pasaba de la jornada; se repartieron las entregas para que todas las rutas vuelvan antes del fin.':'The shortest route for the selected vehicles went past the shift; deliveries were spread so every route returns before the end.',
 'Estas rutas no caben respetando el orden de descarga; su acomodo lo ignora y el operador tendrá que mover cajas al entregar.':'These routes do not fit while keeping the unloading order; their loading plan ignores it and the driver will have to move boxes when delivering.',

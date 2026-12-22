@@ -29,11 +29,17 @@ import p3l_packer
 BIG = 1e5
 
 
+class SearchExpired(Exception):
+    """Interrumpir una construcción sin clasificarla como inviable."""
+
+
 class Problem:
     def __init__(self, D, items_by_customer, cargo, mass_cap, variant, k, seed=1, fast_ms=3.0, strong_ms=20.0,
                  max_checks=40):
         self.n = len(D)
         self.D = [list(map(float, row)) for row in D]
+        self.directed = any(self.D[i][j] != self.D[j][i] for i in range(self.n) for j in range(i))
+        self.warm_first = False
         self.items = {c: items_by_customer.get(c, []) for c in range(self.n)}  # [{'id','dims','mass','fragile'}]
         self.cargo = [float(c) for c in cargo]
         self.cap_vol = self.cargo[0] * self.cargo[1] * self.cargo[2]
@@ -47,6 +53,13 @@ class Problem:
         self.tried: dict = {}
         self.near = [sorted(range(1, self.n), key=lambda j: self.D[i][j]) for i in range(self.n)]
         self.stats = {"checks": 0, "cache_hits": 0, "packs": 0, "pack_sec": 0.0}
+        self.deadline = math.inf
+
+    def remaining(self):
+        seconds = self.deadline - time.perf_counter()
+        if seconds <= 0:
+            raise SearchExpired
+        return seconds
 
     def _items(self, route):
         rank = {c: p + 1 for p, c in enumerate(route)}
@@ -58,21 +71,24 @@ class Problem:
 
     def _pack(self, route, level):
         items = self._items(route)
+        remaining_ms = 1000 * self.remaining()
         t0 = time.perf_counter()
         self.stats["packs"] += 1
         if level == 0:
-            ok, pl = p3l_packer.pack(items, self.cargo, self.variant, flags=0, max_iters=12, time_ms=1e9,
+            ok, pl = p3l_packer.pack(items, self.cargo, self.variant, flags=0, max_iters=12, time_ms=min(1e9, remaining_ms),
                                      seed=self.seed + len(route))
         elif level == 1:
             ok, pl = p3l_packer.pack(items, self.cargo, self.variant, flags=2 if len(items) <= 30 else 1,
-                                     time_ms=self.fast_ms, seed=self.seed + len(route))
+                                     time_ms=min(self.fast_ms, remaining_ms), seed=self.seed + len(route))
         else:
-            ok, pl = p3l_packer.pack(items, self.cargo, self.variant, time_ms=self.strong_ms, seed=self.seed + len(route))
+            ok, pl = p3l_packer.pack(items, self.cargo, self.variant, time_ms=min(self.strong_ms, remaining_ms), seed=self.seed + len(route))
         if ok and any(not item["stackable"] for item in items):
             by_id = {item["id"]: item for item in items}
             boxes = [dict(by_id[box["id"]], **box) for box in pl]
             ok = p3l_packer.verify(boxes, self.cargo, self.variant) is None
         self.stats["pack_sec"] += time.perf_counter() - t0
+        if not ok:
+            self.remaining()
         return ok, pl
 
     def _try(self, route, level):
@@ -89,12 +105,15 @@ class Problem:
     def two_opt(self, r):
         r = list(r); D = self.D; improved = True
         while improved and len(r) > 2:
+            self.remaining()
             improved = False
             for i in range(len(r) - 1):
                 a = r[i - 1] if i > 0 else 0
                 for j in range(i + 1, len(r)):
                     b = r[i]; c = r[j]; d = r[j + 1] if j + 1 < len(r) else 0
-                    if D[a][c] + D[b][d] < D[a][b] + D[c][d] - 1e-9:
+                    # En una red dirigida también cambian los arcos interiores del tramo.
+                    reverse = sum(D[r[k+1]][r[k]] - D[r[k]][r[k+1]] for k in range(i, j)) if self.directed else 0.
+                    if D[a][c] + D[b][d] + reverse < D[a][b] + D[c][d] - 1e-9:
                         r[i:j + 1] = r[i:j + 1][::-1]; improved = True
         return r
 
@@ -119,6 +138,7 @@ class Problem:
     def check(self, route, level=0):
         """La secuencia que cabe (con LIFO, la dada o su inversa) o None. Un rechazo se recuerda con su
         nivel; pedir un nivel mayor lo reintenta."""
+        self.remaining()
         key = self._key(route)
         self.stats["checks"] += 1
         if key in self.cache:
@@ -130,11 +150,15 @@ class Problem:
             self._store(route, None); self._mark(key, 9)
             return None
         res = None
-        for lv in range(self.tried.get(key, -1) + 1, level + 1):
+        last = self.tried.get(key, -1)
+        for lv in range(last + 1, level + 1):
             res = self._try(route, lv)
-            self._mark(key, lv)
+            last = lv
             if res:
                 break
+        if res is None:
+            self.remaining()
+        self._mark(key, last)
         self._store(route, res)
         return self._out(route, res)
 
@@ -176,6 +200,7 @@ def recreate(P, S, rng, blink=0.01, max_checks=None):
     S.unassigned = []
     D = P.D
     for c in order:
+        P.remaining()
         cands = []
         for ri, r in enumerate(S.routes):
             if P.mass[c] + sum(P.mass[x] for x in r) > P.mass_cap + 1e-9:
@@ -264,30 +289,57 @@ def warm_solution(P, routes, rng):
     return recreate(P, Solution(keep, loose), rng, blink=0.0, max_checks=10 ** 9)
 
 
-def solve(P, time_limit=10.0, seed=1, init_routes=None):
+def solve(P, time_limit=10.0, seed=1, init_routes=None, deadline=math.inf):
     rng = random.Random(seed)
     start = time.perf_counter()
     clientes = [c for c in range(1, P.n) if P.items[c]]
-    S = recreate(P, Solution([], clientes), rng, blink=0.0, max_checks=10 ** 9)
-    if init_routes:
-        W = warm_solution(P, init_routes, rng)
-        if cost(P, W) < cost(P, S):
-            S = W
-    cur, cur_c = S, cost(P, S)
-    best, best_c = (S.copy(), cur_c) if not S.unassigned else (None, math.inf)
-    avg_edge = sum(P.D[0][c] for c in clientes) / max(1, len(clientes))
-    T0, Tf = 0.1 * avg_edge, 0.001 * avg_edge
+    # El valor penalizado orienta la exploración. Conservar por separado
+    # todo testigo completo, incluso cuando se sigue un estado más barato.
+    best, best_c = None, math.inf
+    def remember(candidate):
+        nonlocal best, best_c
+        if not candidate.unassigned:
+            d = cost(P, candidate)
+            if d < best_c - 1e-9:
+                best, best_c = candidate.copy(), d
+
     it = 0
-    while True:
-        el = time.perf_counter() - start
-        if el >= time_limit:
-            break
-        T = T0 * (Tf / T0) ** (el / time_limit)
-        cand = recreate(P, ruin(P, cur.copy(), rng), rng)
-        c = cost(P, cand)
-        if c < cur_c - T * math.log(rng.random() + 1e-300):
-            cur, cur_c = cand, c
-            if not cand.unassigned and c < best_c - 1e-9:
-                best, best_c = cand.copy(), c
-        it += 1
+    prior = P.deadline
+    P.deadline = min(prior, deadline, start + max(0.0, time_limit))
+    span = P.deadline - start
+    stage = "warm" if init_routes and P.warm_first else "cold"
+    try:
+        W = None
+        if stage == "warm":
+            P.remaining()
+            W = warm_solution(P, init_routes, rng)
+            remember(W)
+        stage = "cold"
+        P.remaining()
+        S = recreate(P, Solution([], clientes), rng, blink=0.0, max_checks=10 ** 9)
+        remember(S)
+        if init_routes and W is None:
+            stage = "warm"
+            P.remaining()
+            W = warm_solution(P, init_routes, rng)
+            remember(W)
+        if W is not None and cost(P, W) < cost(P, S):
+            S = W
+        stage = "loop"
+        cur, cur_c = S, cost(P, S)
+        avg_edge = sum(P.D[0][c] for c in clientes) / max(1, len(clientes))
+        T0, Tf = 0.1 * avg_edge, 0.001 * avg_edge
+        while True:
+            phase = 1.0 - P.remaining() / span
+            T = T0 * (Tf / T0) ** phase
+            cand = recreate(P, ruin(P, cur.copy(), rng), rng)
+            remember(cand)
+            c = cost(P, cand)
+            if c < cur_c - T * math.log(rng.random() + 1e-300):
+                cur, cur_c = cand, c
+            it += 1
+    except SearchExpired:
+        P.stats["deadline_stage"] = stage
+    finally:
+        P.deadline = prior
     return {"best": best, "best_cost": best_c, "iters": it, "stats": dict(P.stats), "wall": time.perf_counter() - start}

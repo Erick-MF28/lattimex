@@ -7,7 +7,7 @@
 ; Sin firma de código por ahora (decisión del autor, 23-nov-2026): Windows puede mostrar «editor desconocido».
 
 #define AppName "Comercial Planner"
-#define AppVersion "2.0.13"
+#define AppVersion "2.1.0"
 
 [Setup]
 AppId={{B7C1E5A2-4D3F-4A8E-9F21-6C0D2E7A5B93}

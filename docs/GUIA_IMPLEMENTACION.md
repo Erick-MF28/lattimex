@@ -1,6 +1,6 @@
-# Guía de implementación · Comercial Planner 2.0.13
+# Guía de implementación · Comercial Planner 2.1.0
 
-**Actualización a 2.0.13.** Vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
+**Actualización a 2.1.0.** Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
 
 [English](en/IMPLEMENTATION_GUIDE.md)
 
@@ -12,8 +12,8 @@ Todo se ejecuta en su computadora. Los datos se guardan en `%LOCALAPPDATA%\Comer
 
 | Archivo | Para qué | Dónde está |
 |---|---|---|
-| `ComercialPlanner-2.0.13-setup.exe` | Instala el Planner, el servidor local y el motor | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
-| `implementador-2.0.13-windows.zip` | Herramienta de configuración: cuentas, CEDIS, mapa, catálogo, imágenes, correo y red | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
+| `ComercialPlanner-2.1.0-setup.exe` | Instala el Planner, el servidor local y el motor | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
+| `implementador-2.1.0-windows.zip` | Herramienta de configuración: cuentas, CEDIS, mapa, catálogo, imágenes, correo y red | [Releases](https://github.com/Erick-MF28/lattimex/releases) |
 | Sus CSV de unidades y operarios | Catálogo de la flota | Plantillas en `herramientas/plantillas/` |
 
 Requisitos: Windows 10 u 11 de 64 bits y un navegador actual (Edge, Chrome o Firefox). Para descargar el mapa de su ciudad se necesita internet una sola vez.
@@ -23,8 +23,8 @@ Si prefiere compilar desde el código, vea [Empaquetado para Windows](../packagi
 ## 1. Instalar el Planner
 
 1. Inicie sesión en Windows con la cuenta de quien usará el Planner. La instalación es por usuario de Windows.
-2. Compruebe la descarga: en PowerShell, `Get-FileHash .\ComercialPlanner-2.0.13-setup.exe` debe dar la huella SHA-256 publicada en la página de la versión. Si no coincide, no lo instale.
-3. Ejecute `ComercialPlanner-2.0.13-setup.exe`. El instalador no tiene firma digital; si Windows muestra «Windows protegió su PC», pulse **Más información → Ejecutar de todas formas**.
+2. Compruebe la descarga: en PowerShell, `Get-FileHash .\ComercialPlanner-2.1.0-setup.exe` debe dar la huella SHA-256 publicada en la página de la versión. Si no coincide, no lo instale.
+3. Ejecute `ComercialPlanner-2.1.0-setup.exe`. El instalador no tiene firma digital; si Windows muestra «Windows protegió su PC», pulse **Más información → Ejecutar de todas formas**.
 4. Abra **Comercial Planner** desde el menú Inicio. Se abre una ventana pequeña que arranca el motor local.
 5. **Mapa:** elija su ciudad o ajuste el rectángulo y pulse **Preparar mapa**. Tarda unos minutos y se hace una sola vez. Las calles vienen de OpenStreetMap.
 6. El navegador se abre en `http://127.0.0.1:8770/` y dice «Este equipo todavía no está configurado». Es lo esperado: todavía no hay cuentas.
@@ -33,7 +33,7 @@ Si prefiere compilar desde el código, vea [Empaquetado para Windows](../packagi
 
 ## 2. Abrir la herramienta de configuración
 
-1. Descomprima `implementador-2.0.13-windows.zip` en una carpeta, por ejemplo `C:\implementador` o una memoria USB.
+1. Descomprima `implementador-2.1.0-windows.zip` en una carpeta, por ejemplo `C:\implementador` o una memoria USB.
 2. En el Explorador, abra esa carpeta, haga clic en la barra de dirección, escriba `powershell` y pulse Enter.
 3. Pruebe `.\implementador.exe --help`. Debe listar los comandos. En PowerShell siempre se antepone `.\`.
 

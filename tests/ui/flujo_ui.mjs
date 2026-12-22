@@ -108,17 +108,28 @@ try {
   check("entregas mostradas = entregas del resultado", JSON.stringify(vista.txt) === JSON.stringify(vista.motor), `${vista.txt} vs ${vista.motor}`);
   check("todas las guías quedan en ruta o como no entregables", vista.entregas + vista.sin === prep.guias);
 
+  // 2.1: si la ruta trae horario del motor, éste viene redondeado a 0,1 min
   // horas en ruta (costo del operario): manejo a la velocidad de la jornada + servicio de CADA guía, recalculado aquí
   const horas = await ev(`const J=P.JORNADA;return P.RUN.routes.map(r=>{const legs=P.RUN.result.routes[r.id-1].legs_m||[];
     const km=legs.length?legs.reduce((a,b)=>a+b,0)/1000:r.km;const sv=r.stops.reduce((a,i)=>a+(P.OPE.guides[i].service??J.service_min),0);
-    return {mostrado:r.horas,esperado:km/J.speed_kmh+sv/60,con30:r.stops.some(i=>P.OPE.guides[i].service===30)};})`);
-  check("horas en ruta incluyen el servicio de cada guía", horas.every((h) => Math.abs(h.mostrado - h.esperado) < 1e-6) && horas.some((h) => h.con30), JSON.stringify(horas));
+    return {horario:!!r.horario,mostrado:r.horas,esperado:km/J.speed_kmh+sv/60,con30:r.stops.some(i=>P.OPE.guides[i].service===30)};})`);
+  check("horas en ruta incluyen el servicio de cada guía", horas.every((h) => Math.abs(h.mostrado - h.esperado) < (h.horario ? 0.051 / 60 : 1e-6)) && horas.some((h) => h.con30), JSON.stringify(horas));
 
   // recargar: lo mostrado sale de lo guardado
   await send("Page.reload", {}); await hasta("window.P&&P.D&&P.D.user", 30000); await ev(`location.hash='#optimizacion'`);
   await hasta("P.RUN&&P.RUN.doc&&document.querySelector('#side .ritem')", 30000);
   const tras = await ev(`return {folio:P.RUN.doc.folio,rutas:P.RUN.result.routes.map(r=>r.sequence.join(','))}`);
   check("tras recargar se ve la misma corrida (folio y secuencias)", tras.folio === vista.folio && tras.rutas.length === vista.rutas, `${tras.folio}`);
+
+  // 2.1: salida sugerida en el detalle de la ruta, sólo cuando hay espera que evitar (no cambia la salida elegida)
+  const nota = async (evitable) => ev(`const r=P.RUN.routes[0];r.horario={salida_min:480,regreso_min:700,espera_total_min:40,espera_evitable_min:${evitable},salida_sugerida_min:${480 + evitable},
+    paradas:r.stops.map((_,k)=>({llegada_min:500+k,inicio_min:500+k,fin_min:505+k,espera_min:0,ventana:null}))};
+    const b=document.querySelector('#bk');if(b)b.click();document.querySelector('#side [data-r]').click();const n=[...document.querySelectorAll('#side .note')].find(x=>x.textContent.includes('Puede salir'));
+    return {nota:n?n.textContent.replace(/\\s+/g,' '):null,en:n?[...n.childNodes].filter(x=>x.nodeType===3&&/[a-z]/i.test(x.nodeValue)).map(x=>x.nodeValue):[],salida:document.querySelector('#side').textContent.includes('08:00')}`);
+  const con = await nota(35), sinNota = await nota(2);
+  await nota(35); await shot("2_salida_sugerida");
+  check("la salida sugerida se informa sin cambiar la elegida", con.salida && /08:35/.test(con.nota || "") && /35 min/.test(con.nota || ""), con.nota);
+  check("sin espera que evitar no aparece la nota", sinNota.nota === null);
 
   // carga: asignación y hoja de carga
   await ev(`location.hash='#carga'`); await hasta("document.querySelector('#saveA')", 20000);

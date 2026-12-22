@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "Si usa LATTIMEX en un trabajo académico, cítelo así."
 title: "LATTIMEX: Planner y motor de ruteo de vehículos con ventanas de tiempo y acomodo 3D de carga"
-version: 2.0.11
-date-released: 2026-12-04
+version: 2.1.0
+date-released: 2026-12-22
 license: MIT
 repository-code: "https://github.com/Erick-MF28/lattimex"
 url: "https://lattimex.com"

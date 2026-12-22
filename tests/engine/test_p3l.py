@@ -78,8 +78,15 @@ def peticion_cuadro():
 
 
 class RelajacionInformadaTest(unittest.TestCase):
-    def test_ruta_imposible_se_relaja_y_se_informa(self):
+    def test_antes_de_relajar_prueba_otro_orden(self):
+        """2.1: la ruta más corta no cabe en orden de descarga, pero otra sí. Se prefiere la despachable."""
         res = er.solve(peticion_cuadro())
+        self.assertTrue(res["despachable"] and res["lifo_estricto"])
+        self.assertEqual(res["routes"][0]["acceso"]["movimientos_max"], 0)
+        self.assertEqual(res["advertencias"], [])
+
+    def test_ruta_imposible_se_relaja_y_se_informa(self):
+        res = er.solve(dict(peticion_cuadro(), adaptive={"shift_core": False}))      # último recurso, como en 2.0.13
         self.assertTrue(res["feasible"])
         self.assertFalse(res["lifo_estricto"])
         self.assertFalse(res["routes"][0]["lifo_respetado"])

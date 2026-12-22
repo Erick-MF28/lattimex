@@ -45,7 +45,7 @@ driveway, drive-through and emergency access are excluded. Separate components a
 
 ## Migration and verification
 
-**Upgrading to 2.0.13.** Rebuild the map from OSM to apply one-way rules. Older maps still open and plans generated with them require review.
+**Upgrading to 2.1.0.** If you come from 2.0.12 or earlier, rebuild the map from OSM to apply one-way rules. Older maps still open and plans generated with them require review.
 
 The XML and PBF importers preserve node order, `oneway=yes`, `-1`, `no` and vehicle overrides. Roundabouts and motorways have implicit direction. Reversible and alternating ways are excluded. Turn restrictions and live traffic remain outside the model.
 

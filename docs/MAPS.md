@@ -45,7 +45,7 @@ cochera, autoservicio y acceso de emergencia. Se conservan los componentes separ
 
 ## Migración y verificación
 
-**Actualización a 2.0.13.** Vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
+**Actualización a 2.1.0.** Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
 
 El importador XML y PBF conserva el orden de los nodos y admite `oneway=yes`, `-1`, `no` y excepciones por tipo de vehículo. Aplica los sentidos implícitos de glorietas y autopistas y excluye las vías reversibles o alternantes. Quedan fuera las restricciones de giro y el tráfico en tiempo real.
 

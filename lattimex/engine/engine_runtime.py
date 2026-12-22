@@ -55,6 +55,7 @@ LIB2_PATH = Path(_CORE2) if _CORE2 else None
 NUCLEO2 = "senda5" if os.environ.get("LATTIMEX_CORE5") else ("senda3" if os.environ.get("LATTIMEX_CORE3") else "senda2")
 CORE_SHA = hashlib.sha256((LIB2_PATH or LIB_PATH).read_bytes()).hexdigest()[:12]
 from lattimex import ENGINE_VERSION
+import adaptativo
 # Selección del núcleo: "auto" (predeterminado), "senda5", "senda3", "senda2" (sinónimos: el núcleo cargado) o "senda".
 # En "auto" se usa ese núcleo salvo con
 # menos de RUTAS_CORTAS entregas por unidad, donde SENDA 1.0 fue mejor (paper/guia_senda2.pdf, §2.4:
@@ -199,6 +200,7 @@ def _normalized_source(req: dict, relaxed_fleet: int) -> dict:
         })
     nodes = [{"id": i} for i in range(len(req["matrix_m"]))]
     return {
+        "_adaptive": req.get("_adaptive") if "rear" in (veh.get("doors") or ["rear"]) else None,
         "name": "lattimex-job",
         "vehicle": {
             "capacity": min(L * W * H, float(veh.get("max_volume_cm3", L * W * H))),
@@ -468,6 +470,7 @@ def _pack_route(source, route, index, items_idx, variant, cache, restarts=None,
        caja posterior encima de una anterior); si no la cumple, la ruta queda sin resolver.
     Nunca relaja el orden de descarga por su cuenta: eso lo decide _solve_uniform al final."""
     var_actual = _sin_lifo(variant) if relajar else variant
+    inicio = time.perf_counter()
     key = hashlib.sha256(repr((var_actual, tuple(route), source["vehicle"])).encode()).hexdigest()
     cfg = PERFILES.get(perfil or "fast", PERFILES["fast"])
     n_items = sum(len(items_idx.get(c, ())) for c in route)
@@ -484,17 +487,34 @@ def _pack_route(source, route, index, items_idx, variant, cache, restarts=None,
     meta = {it["id"]: it for c in route for it in items_idx.get(c, ())}
     total_v = sum(it["volumeCm3"] for it in meta.values())
     total_w = sum(it["weightKg"] for it in meta.values())
+    def exhausted():
+        return deadline is not None and time.perf_counter() >= deadline
+    def unfinished():
+        # No almacenar como prueba de imposibilidad el agotamiento del reloj.
+        return dict(status="heuristic-unresolved", certified=False,
+                    conflicts=[{"reason": "tiempo-agotado"}], placements=[],
+                    unplacedItems=[dict(guideId=it["guideId"], clientIndex=it["clientIndex"],
+                                        volumeCm3=it["volumeCm3"]) for it in meta.values()],
+                    unplacedVolumeCm3=total_v, variant_used=var_actual, lifo_respetado=not relajar,
+                    packer="sin-tiempo")
+    if exhausted():
+        return unfinished()
     report = None
     if p3l_packer.AVAILABLE and total_v <= float(veh["capacity"]) + 1e-6 \
             and total_w <= float(veh["maxWeightKg"]) + 1e-6:
         items = [{"id": it["id"], "dims": it["dimensionsCm"], "rank": rank[it["clientIndex"]], "fragile": it["fragile"]}
                  for it in meta.values()]
         seed = int(hashlib.sha256(repr(tuple(route)).encode()).hexdigest()[:8], 16)
-        report = _acomodo_piso(items, cargo, var_actual, meta, rank, P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh)
+        report = adaptativo.lateral_report(sys.modules[__name__], items, cargo, var_actual, meta, rank,
+                                            seed, total_v, total_w, veh, deadline, source.get("_adaptive"))
+        if report is None and not exhausted():
+            report = _acomodo_piso(items, cargo, var_actual, meta, rank, P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh, deadline)
         if report is None:
             report = _p3l_report(items, cargo, _con_lifo(var_actual) or var_actual, var_actual, meta, rank,
-                                 P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh)
+                                 P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh, deadline)
     if report is None:
+        if exhausted():
+            return unfinished()
         report = _pack_route_ep(source, route, index, items_idx, var_actual, {}, restarts=restarts,
                                 deadline=deadline, perfil=perfil)
         if report.get("status") == "heuristic-feasible":
@@ -511,10 +531,13 @@ def _pack_route(source, route, index, items_idx, variant, cache, restarts=None,
         report["packer"] = "extreme-point-3d"
         if report.get("status") != "heuristic-feasible" and _con_lifo(var_actual) and p3l_packer.AVAILABLE                 and total_v <= float(veh["capacity"]) + 1e-6 and total_w <= float(veh["maxWeightKg"]) + 1e-6:
             report = _p3l_report(items, cargo, var_actual, var_actual, meta, rank,
-                                 P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh) or report
+                                 P3L_MS * cfg["reinicios"], seed, total_v, total_w, veh, deadline) or report
+    if exhausted() and report.get("status") != "heuristic-feasible":
+        return unfinished()
     report["variant_used"] = var_actual
     report["lifo_respetado"] = var_actual == variant
     report["_esfuerzo"] = esfuerzo
+    report["_segundos"] = time.perf_counter() - inicio
     cache[key] = report
     return report
 
@@ -523,7 +546,7 @@ PISO_FRACCION = 0.85        # 2.0.8: bases que se esperan por capa, como fracci�
 PISO_INTENTOS = 4           # techos que se prueban antes del acomodo normal (2.0.11: 4, antes 3)
 
 
-def _acomodo_piso(items, cargo, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh):
+def _acomodo_piso(items, cargo, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, deadline=None):
     """Con ocupación baja (2.0.8), un acomodo que facilite la descarga: lo más bajo posible, usando todo el piso, y lo
     que se entrega primero hacia la puerta. Es el mismo P3L (con orden de descarga) con el techo bajado: primero al
     número de capas de la caja más alta que pide el volumen total (con PISO_FRACCION del piso por capa), luego
@@ -541,7 +564,7 @@ def _acomodo_piso(items, cargo, var_actual, meta, rank, time_ms, seed, total_v, 
             if techo >= H - 1e-6:
                 return None
             continue
-        rep = _p3l_report(items, [L, W, techo], var_orden, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh)
+        rep = _p3l_report(items, [L, W, techo], var_orden, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, deadline)
         if rep is not None and _verificar(rep["placements"], cargo, var_actual) is None:
             rep["packer"] += "-bajo"
             rep["techo_cm"] = techo
@@ -553,7 +576,7 @@ P3L_MS_ORDEN = 500.0        # último intento con orden de descarga, sólo sobre
 P3L_ORDEN_TOPE_S = 3.0      # tope total de ese intento por solución
 
 
-def _pulir_orden(source, route, report, items_idx, variant):
+def _pulir_orden(source, route, report, items_idx, variant, deadline=None):
     """Si el acomodo final de una ruta no respeta el orden de descarga (porque se relajó o porque la
     variante no lo exige), reintenta P3L con orden y más tiempo. Devuelve el reporte nuevo o None."""
     var_orden = variant if _sin_lifo(variant) != variant else _con_lifo(variant)
@@ -570,20 +593,22 @@ def _pulir_orden(source, route, report, items_idx, variant):
     seed = int(hashlib.sha256(repr(tuple(route)).encode()).hexdigest()[:8], 16)
     nuevo = _p3l_report(items, cargo, var_orden, variant, meta, rank, P3L_MS_ORDEN, seed,
                         report.get("totalVolumeCm3") or sum(it["volumeCm3"] for it in meta.values()),
-                        report.get("totalWeightKg") or sum(it["weightKg"] for it in meta.values()), veh)
+                        report.get("totalWeightKg") or sum(it["weightKg"] for it in meta.values()), veh, deadline)
     if nuevo is None:
         return None
     return dict(nuevo, variant_used=variant, lifo_respetado=True, _esfuerzo=report.get("_esfuerzo", 0))
 
 
-def _pulir_orden_rutas(sources, routes, reports, items_idx, variant):
+def _pulir_orden_rutas(sources, routes, reports, items_idx, variant, deadline=None):
     """_pulir_orden sobre todas las rutas, con tope de tiempo. Devuelve los índices mejorados."""
     fin = time.perf_counter() + P3L_ORDEN_TOPE_S
+    if deadline is not None:
+        fin = min(fin, deadline)
     mejoradas = []
     for i, (r, rep) in enumerate(zip(routes, reports)):
         if time.perf_counter() > fin:
             break
-        nuevo = _pulir_orden(sources[i], r, rep, items_idx, variant)
+        nuevo = _pulir_orden(sources[i], r, rep, items_idx, variant, fin)
         if nuevo is not None:
             reports[i] = nuevo
             mejoradas.append(i)
@@ -594,6 +619,7 @@ def _pulir_orden_rutas(sources, routes, reports, items_idx, variant):
 # pasar de su presupuesto nominal (1.9 s con 98 cajas y 50 ms), así que cada optimización le da un tope total.
 H4_TOPE_S = float(os.environ.get("LATTIMEX_H4_TOPE_S", "6"))
 H4_MS = 50.0
+P3L_PRIMERA_MS = 2000.0     # 2.1: plazo para terminar la primera pasada de P3L; nunca rebasa el límite de la solicitud
 _H4_GASTO = [0.0]
 
 
@@ -602,13 +628,13 @@ def reiniciar_h4() -> None:
     _H4_GASTO[0] = 0.0
 
 
-def _p3l_report(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh):
+def _p3l_report(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, deadline=None):
     """Acomodo P3L en var_p3l, verificado en var_actual; si P3L no coloca todo, H4 con las mismas cajas.
     None si ninguno coloca todo o el acomodo no verifica.
 
     P3L y H4 no conocen «no apilable». Si el acomodo pone algo encima de un paquete no apilable (2.0.11), se repite
     con esos paquetes tan altos como la caja (se reserva la columna de encima) y luego se les devuelve su altura."""
-    rep, motivo = _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh)
+    rep, motivo = _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, deadline=deadline)
     if rep is not None or motivo != "encima-de-no-apilable":
         return rep
     techo = float(cargo[2])
@@ -618,17 +644,29 @@ def _p3l_report(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, to
         return None
     reservados = [dict(it, dims=[it["dims"][0], it["dims"][1], techo]) if it["id"] in altos else it for it in items]
     return _p3l_report_una(reservados, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh,
-                           altos=altos)[0]
+                           altos=altos, deadline=deadline)[0]
 
 
-def _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, altos=None):
+def _p3l_report_una(items, cargo, var_p3l, var_actual, meta, rank, time_ms, seed, total_v, total_w, veh, altos=None, deadline=None):
     """Un intento de _p3l_report: (reporte, None) o (None, motivo del rechazo). `altos`: altura real de los paquetes
     que se pasaron con la altura de la caja."""
-    ok, pl = p3l_packer.pack(items, cargo, var_p3l, time_ms=time_ms, seed=seed)
+    def remaining_ms(limit):
+        return limit if deadline is None else min(limit, 1000 * (deadline - time.perf_counter()))
+    # El primer recorrido de una ruta grande puede tardar más que un reinicio
+    # pequeño. El coste por piso crece con el número de pares de cajas.
+    # Este margen nunca amplía el plazo global de solve ni los intentos cortos.
+    if len(items) > 80 and time_ms >= P3L_MS:
+        time_ms = max(time_ms, min(400., P3L_MS*(len(items)/50.)**2))
+    ms = remaining_ms(time_ms)
+    if ms <= 0:
+        return None, "tiempo-agotado"
+    primera = remaining_ms(P3L_PRIMERA_MS) if time_ms >= P3L_MS else 0.
+    ok, pl = p3l_packer.pack(items, cargo, var_p3l, time_ms=ms, seed=seed, first_ms=primera)
     packer = "p3l" if var_p3l == var_actual else "p3l-con-orden"
-    if not ok and h4_packer.AVAILABLE and _H4_GASTO[0] < H4_TOPE_S:
+    ms = remaining_ms(min(H4_MS, 1000 * (H4_TOPE_S - _H4_GASTO[0])))
+    if not ok and h4_packer.AVAILABLE and ms > 0:
         t0 = time.perf_counter()
-        ok, pl = h4_packer.pack(items, cargo, var_p3l, time_ms=H4_MS, seed=seed)
+        ok, pl = h4_packer.pack(items, cargo, var_p3l, time_ms=ms, seed=seed)
         _H4_GASTO[0] += time.perf_counter() - t0
         packer = "h4" if var_p3l == var_actual else "h4-con-orden"
     if not ok:
@@ -1005,23 +1043,118 @@ def solve(req: dict) -> dict:
     budget = float(req.get("budget_sec", 10))
     profile = PERFILES.get(req.get("perfil"), PERFILES["fast"])
     limit = float(req.get("max_wall_sec", max(budget * profile["reloj"], budget + 30.0)))
-    req = dict(req, _deadline=start + limit)
+    # Reservar tiempo para cerrar el plan, calcular accesos y devolverlo.
+    reserve = min(0.6, 0.05 * limit)
+    if not math.isfinite(limit) or limit <= 0 or not math.isfinite(budget) or budget <= 0:
+        raise ValueError("El presupuesto debe ser finito y positivo")
+    matrix = req.get("matrix_m")
+    if not matrix or any(len(row) != len(matrix) for row in matrix):
+        raise ValueError("matrix_m debe ser cuadrada")
+    trace = adaptativo.policy(req)
+    req = dict(req, _deadline=start + limit - reserve, _adaptive=trace)
     if req.get("strict_lifo"):
         req["constraints"] = dict(req.get("constraints") or {}, lifo=True)
     if ventanas.aplica(req):
         result = ventanas.solve_tw(req, sys.modules[__name__])
     else:
-        result = _solve_sin_ventanas(req)
-        if req.get("matrix_m") and result["routes"]:
-            result = _ajustar_a_jornada(req, result, ventanas)
+        fleet = req.get("fleet") or []
+        mixta = isinstance(fleet, list) and any(v != fleet[0] for v in fleet[1:])
+        result = _plan_con_jornada(req, ventanas, .5) if mixta else None
+        if result is None:
+            result = _solve_sin_ventanas(req) if mixta else _repartir(req)
+            if req.get("matrix_m") and result["routes"]:
+                result = _ajustar_a_jornada(req, result, ventanas)
+            if not mixta and not _completo(req, result):
+                result = _plan_con_jornada(req, ventanas, 1.) or result
     result = _estado_despacho(req, result)
-    result.setdefault("metrics", {}).update(tiempos="matrix_sec" if req.get("matrix_sec") is not None else "speed_kmh",
+    result = _cerrar_plan(req, result, ventanas)
+    trace["selected_loads"] = [r.get("packer") for r in result["routes"]]
+    trace["cutoff_reached"] = time.perf_counter() >= req["_deadline"]
+    result.setdefault("metrics", {}).update(adaptive=trace, tiempos="matrix_sec" if req.get("matrix_sec") is not None else "speed_kmh",
                                              runtime_sec=round(time.perf_counter()-start, 4),
                                              seed=int(req.get("seed", 20260726)), budget_sec=budget,
                                              wall_limit_sec=limit, wall_exceeded=time.perf_counter() > start + limit)
     if result["metrics"].get("nucleo") == "senda":
         result["engine"]["core"] = huella("LATTIMEX_CORE")
     return result
+
+
+def _completo(req: dict, result: dict) -> bool:
+    """Todas las entregas, con acomodo, acceso y orden de descarga, y sin rutas fuera de la jornada."""
+    routes = result.get("routes") or []
+    k = len(req.get("fleet") or []) or int(req.get("fleet_count", 1))
+    return bool(routes and result.get("feasible") and not result.get("sin_asignar")
+                and all(r.get("packing_feasible") and r.get("operational_feasible") and r.get("lifo_respetado", True)
+                        for r in routes)
+                and (req.get("fleet_mode", "exact") != "exact" or len(routes) == k)
+                and not any(w["codigo"] == "jornada-excedida" for w in result.get("advertencias") or []))
+
+
+def _repartir(req: dict) -> dict:
+    """2.1, unidades iguales: si alguna ruta no acomoda en orden de descarga, otro reparto con otra semilla mientras quede
+    tiempo (a lo más dos). Ajustar la jornada de un plan que no se puede cargar consumía el resto del límite."""
+    def faltan(res):
+        return sum(not (r.get("packing_feasible") and r.get("operational_feasible") and r.get("lifo_respetado", True))
+                   for r in res.get("routes") or []) if res.get("routes") else math.inf
+    inicio = time.perf_counter()
+    mejor = _solve_sin_ventanas(req)
+    trace = req["_adaptive"]
+    if not trace["enabled"].get("persist") or not mejor.get("routes"):
+        return mejor
+    duracion, intentos = time.perf_counter() - inicio, 0
+    while faltan(mejor) and intentos < 2 and req["_deadline"] - time.perf_counter() > duracion + 1.0:
+        intentos += 1
+        otro = _solve_sin_ventanas(dict(req, seed=int(req.get("seed", 1)) + 7919 * intentos))
+        if faltan(otro) < faltan(mejor):
+            mejor = otro
+    if intentos:
+        trace["repartos_extra"] = intentos
+    return mejor
+
+
+def _plan_con_jornada(req: dict, ventanas, fraccion: float) -> dict | None:
+    """2.1, sin ventanas: SENDA-TW con la jornada como único horario. Reparte y mejora las rutas de todas las unidades a
+    la vez, con la capacidad de cada una; el reparto de fleet_runtime fija las entregas por unidad y sólo ordena cada ruta.
+    Usa a lo más esa fracción del tiempo que queda y devuelve el plan sólo si está completo; si no, None."""
+    trace = req["_adaptive"]
+    fleet = req.get("fleet") or [None] * int(req.get("fleet_count", 1))
+    clientes = {p["node"] for p in req["packages"]}
+    if (not trace["enabled"].get("shift_core") or ventanas._lib() is None or not isinstance(fleet, list)
+            or not 0 < len(fleet) <= 64 or req.get("fleet_count", len(fleet)) != len(fleet) or len(fleet) > len(clientes)):
+        return None
+    ahora = time.perf_counter()
+    limite = ahora + fraccion * (req["_deadline"] - ahora)
+    if limite - ahora < 1.0:
+        return None
+    previo = {k: trace.get(k) for k in ("selected", "reason")}
+    try:
+        plan = ventanas.solve_tw(dict(req, _deadline=limite), sys.modules[__name__])
+    except ValueError as exc:                    # p. ej. salida posterior al cierre: decide el camino de siempre
+        plan, motivo = None, str(exc)
+    if plan is not None and _completo(req, plan):
+        plan["metrics"]["sin_ventanas"] = "senda-tw-jornada"
+        return plan
+    trace["shift_core"] = motivo if plan is None else {"pendientes": len(plan.get("sin_asignar") or [])}
+    trace.update(previo)
+    return None
+
+
+def _cerrar_plan(req: dict, result: dict, ventanas) -> dict:
+    """2.1: mejora verificada de un plan ya despachable y salida sugerida por unidad. Si algo no se puede comprobar,
+    queda el plan de entrada."""
+    import cierre
+    me = sys.modules[__name__]
+    if result["despachable"] and req["_adaptive"]["enabled"].get("closing"):
+        nuevo, stats = cierre.mejorar(req, result, me, ventanas)
+        if nuevo is not None:
+            nuevo = _estado_despacho(req, nuevo)
+            if nuevo["despachable"] and not (ventanas.excede_jornada(req, nuevo)
+                                             and not ventanas.excede_jornada(req, result)):
+                result = nuevo
+            else:
+                stats["descartado"] = True
+        result.setdefault("metrics", {})["cierre"] = stats
+    return cierre.salida_sugerida(req, result, ventanas)
 
 
 def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
@@ -1037,10 +1170,29 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
     if not largas:
         return result
     me = sys.modules[__name__]
-    if ventanas._lib() is None or time.perf_counter() >= req["_deadline"]:
+    trace = req.get("_adaptive")
+    if trace and trace["enabled"]["local_shift"]:
+        from jornada_local import repair
+        local, stats = repair(req, result, me, ventanas, largas)
+        trace["local_shift"] = stats
+        if local is not None:
+            trace.update(selected="jornada-local",reason="ajuste-de-regreso")
+            local["metrics"]["por_jornada"] = dict(base,extra_min=0.,local=True)
+            local["advertencias"].append({"codigo":"jornada","mensaje":
+                "Se ajustaron las rutas afectadas para regresar dentro de la jornada."})
+            return local
+    # Evitar lanzar otra construcción si no queda tiempo para validarla.
+    # Preservar la solución de entrada con su advertencia de jornada.
+    deadline = req["_deadline"]
+    margin = min(1.5, max(0.25, len(req["packages"]) * 0.004))
+    def fallback():
         aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
-        result.setdefault("advertencias", []).insert(0, aviso)
+        if aviso:
+            result.setdefault("advertencias", []).insert(0, aviso)
+        result.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=None, sin_tiempo=True)
         return result
+    if ventanas._lib() is None or time.perf_counter() + margin >= deadline:
+        return fallback()
     faltan, _ = ventanas.solve_tw(req, me, solo_ruteo=True)
     extra = 0.0
     if faltan:
@@ -1048,7 +1200,7 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
         alto = max(ventanas.regresos_sin_ventanas(req, result)) - float(sch["return_min"]) + 1.0
         bajo, prueba = 0.0, dict(req, budget_sec=max(1.0, float(req.get("budget_sec", 10)) / 3))
         for _ in range(6):                      # resolución: (alto - bajo) / 64
-            if time.perf_counter() >= req["_deadline"]:
+            if time.perf_counter() + margin + prueba["budget_sec"] * ventanas.FRACCION_RUTEO >= deadline:
                 break
             medio = (bajo + alto) / 2
             if ventanas.solve_tw(prueba, me, extra_min=medio, solo_ruteo=True)[0]:
@@ -1056,12 +1208,16 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
             else:
                 alto = medio
         extra = alto
+    if time.perf_counter() + margin >= deadline:
+        return fallback()
     tw = ventanas.solve_tw(req, me, extra_min=extra)
     if tw.get("sin_asignar") or not tw["feasible"] or (req.get("fleet_mode", "exact") == "exact" and len(tw["routes"]) != len(result["routes"])):                   # defensa: nunca dejar guías fuera por la jornada
         aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
         result.setdefault("advertencias", []).insert(0, aviso)
         result.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=None)
         return result
+    if extra > 0 and trace and trace["enabled"].get("persist") and _dominado(req, tw, result, ventanas):
+        return fallback()
     tw.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=round(extra, 1))
     tw["sugerencias"] = []
     if extra > 0:
@@ -1074,6 +1230,13 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
             "codigo": "jornada", "mensaje": "La ruta más corta para las unidades elegidas se pasaba de la jornada; "
                                             "se repartieron las entregas para que todas las rutas vuelvan antes del fin."})
     return tw
+
+
+def _dominado(req: dict, plan: dict, otro: dict, ventanas) -> bool:
+    """2.1: con horas extra en los dos, `otro` se puede cargar, no recorre más y su último regreso no es más tarde."""
+    return (all(r.get("packing_feasible") and r.get("operational_feasible") and r.get("lifo_respetado", True) for r in otro["routes"])
+            and otro["total_distance_m"] <= plan["total_distance_m"]
+            and max(ventanas.regresos_sin_ventanas(req, otro)) <= max(ventanas.regresos_sin_ventanas(req, plan)))
 
 
 def _solve_sin_ventanas(req: dict) -> dict:
@@ -1132,16 +1295,29 @@ def _solve_r3l(req: dict) -> dict:
              "fragile": bool(pk.get("fragile", False)), "stackable": pk.get("stackable", True)})
     P = r3l.Problem(req["matrix_m"], por_cliente, veh["cargo_cm"], veh["max_weight_kg"], variant, k, seed=seed)
     P.cap_vol = min(P.cap_vol, veh.get("max_volume_cm3", P.cap_vol))
-    restante = max(0.5, budget - (time.perf_counter() - started))
-    out = r3l.solve(P, time_limit=restante, seed=seed, init_routes=warm)
+    # La ruta base es una alternativa ya disponible. Con muchas cajas por ruta,
+    # comprobarla antes de empezar una construcción desde cero.
+    trace = req.get("_adaptive") or adaptativo.policy(req)
+    base_valid = bool(base and base["feasible"] and base.get("lifo_estricto") and base.get("operational_feasible"))
+    largest = max((sum(len(por_cliente.get(c, ())) for c in r) for r in warm or []), default=0)
+    P.warm_first = bool(trace["enabled"]["warm_start"] and warm and largest > 30 and not base_valid)
+    trace.update(reason="validar-base" if P.warm_first else "construccion", warm_first=P.warm_first,
+                 max_route_items=largest, base_valid=base_valid)
+    deadline = min(req.get("_deadline", float("inf")), started + budget)
+    restante = max(0.0, deadline - time.perf_counter())
+    out = r3l.solve(P, time_limit=restante, seed=seed, init_routes=warm, deadline=deadline)
     S = out["best"]
     matrix = req["matrix_m"]
-    if S is None or (base is not None and base["feasible"] and base.get("lifo_estricto")
+    import ventanas
+    if S is None or (base_valid and not ventanas.excede_jornada(req, base)
                      and base["total_distance_m"] <= sum(_route_distance_m(matrix, r) for r in S.routes) + 1e-6):
         if base is None:
             raise ValueError("No se encontró una asignación que quepa en las unidades seleccionadas")
         base["metrics"]["fleet_mode"] = "up_to"
-        base["metrics"]["r3l"] = {"iters": out["iters"], "usada": False}
+        base["metrics"]["r3l"] = {"iters": out["iters"], "usada": False,
+                                 "deadline_stage": out["stats"].get("deadline_stage"),
+                                 "reason": "no-complete" if S is None else "base-shorter-or-equal",
+                                 "restarted": out["stats"].get("restarted", False)}
         return base
     source = _normalized_source(req, relaxed_fleet=k)
     items_idx = _items_by_customer(source)
@@ -1164,6 +1340,13 @@ def _solve_r3l(req: dict) -> dict:
             "loading_status": "heuristic-feasible", "packer": "p3l", "utilization": vol / source["vehicle"]["capacity"],
             "placements": placements, "lifo_respetado": True, "restricciones_aplicadas": variant})
     accesos = [r["acceso"] for r in out_routes]
+    # Si se pierde el acceso o la jornada, conservar la base operativa.
+    if base_valid and (not all(a["factible"] for a in accesos) or
+                       (not ventanas.excede_jornada(req, base) and
+                        ventanas.excede_jornada(req, {"routes": out_routes}))):
+        base["metrics"]["r3l"] = {"iters": out["iters"], "usada": False, "reason": "acceso"}
+        return base
+    trace["selected"] = "r3l"
     return {
         "contract": "pen3q.lattimex.solve.v1",
         "feasible": True, "packing_feasible": True,
@@ -1175,10 +1358,36 @@ def _solve_r3l(req: dict) -> dict:
         "metrics": {"runtime_sec": round(time.perf_counter() - started, 2), "variant": variant, "fleet_mode": "up_to",
                     "unidades_usadas": len(out_routes), "unidades_disponibles": k,
                     "acceso": _resumen_acceso(accesos, puertas), "nucleo": NUCLEO2 + "+r3l",
-                    "r3l": {"iters": out["iters"], "usada": True, "segundos": round(out["wall"], 2)}},
+                    "r3l": {"iters": out["iters"], "usada": True, "segundos": round(out["wall"], 2),
+                            "deadline_stage": out["stats"].get("deadline_stage"),
+                            "reason": "selected", "restarted": out["stats"].get("restarted", False)}},
         "engine": {"version": ENGINE_VERSION, "perfil": str(req.get("perfil", "fast")), "core": CORE_SHA,
                    "packer": "p3l+h4" if h4_packer.AVAILABLE else "p3l", "router": NUCLEO2 + "+r3l"},
     }
+
+
+def _probar_inversas(req, matrix, source, routes, reports, items_idx, variant, cache, deadline, perfil) -> int:
+    """2.1: antes de mover guías entre rutas, la que no cabe se prueba en sentido contrario si no alarga el recorrido.
+    Modifica routes y reports; devuelve cuántas rutas se invirtieron."""
+    trace = req.get("_adaptive")
+    if trace and not trace["enabled"].get("turn"):
+        return 0
+    cambios = 0
+    # Sondeo corto, según lo que tardó un acomodo bueno: con cientos de cajas uno que falla cuesta segundos.
+    tope = max([.25] + [4 * rep.get("_segundos", 0.) for rep in reports if rep.get("status") == "heuristic-feasible"])
+    for i, rep in enumerate(reports):
+        r = routes[i]
+        if rep.get("status") == "heuristic-feasible" or len(r) < 2 or time.perf_counter() >= deadline:
+            continue
+        rev = list(r)[::-1]
+        if _route_distance_m(matrix, rev) > _route_distance_m(matrix, r) + 1e-6:
+            continue
+        nuevo = _pack_route(source, rev, i, items_idx, variant, cache, perfil=perfil,
+                            deadline=min(deadline, time.perf_counter() + tope))
+        if nuevo.get("status") == "heuristic-feasible":
+            routes[i], reports[i] = rev, nuevo
+            cambios += 1
+    return cambios
 
 
 def _solve_uniform(req: dict) -> dict:
@@ -1240,8 +1449,11 @@ def _solve_uniform(req: dict) -> dict:
 
     router_req = req.get("router")
     nucleo = _elegir_nucleo(router_req, sum(1 for v in demands.values() if v > 0), fleet_count)
-    routes = _solve_routing(matrix, demands, capacity, n, seed, budget * FRACCION_RUTEO,
-                            warm=exact_warm, fleet_hint=fleet_count, router=nucleo)
+    route_budget = min(budget * FRACCION_RUTEO, req.get("_deadline", math.inf)-time.perf_counter())
+    routes = (_solve_routing(matrix, demands, capacity, n, seed, route_budget,
+                             warm=exact_warm, fleet_hint=fleet_count, router=nucleo,
+                             portafolio=False if route_budget < .25 else None)
+              if route_budget >= .01 else exact_warm)
     rutas_nucleo = len(routes)
     exact = req.get('fleet_mode', 'exact') == 'exact'
     if exact and len(routes) < fleet_count:
@@ -1258,14 +1470,16 @@ def _solve_uniform(req: dict) -> dict:
     # tardar horas.
     limite_total = float(req.get("max_wall_sec",
                                  max(budget * cfg_perfil["reloj"], budget + 30.0)))
-    deadline = started + limite_total
-    dl_empaque = started + limite_total * 0.75
+    deadline = min(started + limite_total, req.get("_deadline", float("inf")))
+    dl_empaque = min(deadline, started + limite_total * 0.75)
 
     items_idx = _items_by_customer(source)
     cache: dict = {}
     reports = [_pack_route(source, r, i, items_idx, variant, cache, deadline=dl_empaque,
                           perfil=perfil)
                for i, r in enumerate(routes)]
+    routes = [list(r) for r in routes]
+    invertidas = _probar_inversas(req, matrix, source, routes, reports, items_idx, variant, cache, dl_empaque, perfil)
 
     mediacion = {"rondas": 0, "candidatos": 0, "acciones": []}
     if any(rep.get("status") != "heuristic-feasible" for rep in reports):
@@ -1280,7 +1494,7 @@ def _solve_uniform(req: dict) -> dict:
     if not feasible and not req.get("strict_lifo") and _sin_lifo(variant) != variant:
         for i, rep in enumerate(reports):
             if rep.get("status") != "heuristic-feasible":
-                rel = _pack_route(source, routes[i], i, items_idx, variant, cache, perfil=perfil, relajar=True)
+                rel = _pack_route(source, routes[i], i, items_idx, variant, cache, perfil=perfil, relajar=True, deadline=deadline)
                 if rel.get("status") == "heuristic-feasible":
                     reports[i] = rel
                     relajadas.append(i)
@@ -1293,6 +1507,7 @@ def _solve_uniform(req: dict) -> dict:
     if feasible and time.perf_counter() < started + limite_total * 0.8:
         transcurrido = time.perf_counter() - started
         reopt_sec = min(budget * REOPT_MAX, max(budget * REOPT_MIN, budget - transcurrido))
+        reopt_sec = min(reopt_sec, deadline - time.perf_counter() - 0.1)
         if reopt_sec >= 0.2:
             base_dist = _total_distance(matrix, routes)
             cand = _solve_routing(matrix, demands, capacity, n, seed + 7919,
@@ -1301,16 +1516,21 @@ def _solve_uniform(req: dict) -> dict:
                 cand_reports = [_pack_route(source, r, i, items_idx, variant, cache,
                                             deadline=dl_empaque, perfil=perfil)
                                 for i, r in enumerate(cand)]
+                cand = [list(r) for r in cand]
+                invertidas += _probar_inversas(req, matrix, source, cand, cand_reports, items_idx, variant, cache,
+                                               dl_empaque, perfil)
                 if all(rep.get("status") == "heuristic-feasible" for rep in cand_reports):
                     cand_dist = _total_distance(matrix, cand)
-                    if cand_dist < base_dist - 1e-6:
+                    if (cand_dist < base_dist - 1e-6 and
+                            all(_evaluar_acceso(r, rep["placements"], req["vehicle"].get("doors") or ["rear"])["factible"]
+                                for r, rep in zip(cand, cand_reports))):
                         reopt_gain = base_dist - cand_dist
                         routes, reports = cand, cand_reports
         else:
             reopt_sec = 0.0
 
     if feasible:
-        pulidas = _pulir_orden_rutas([source] * len(routes), routes, reports, items_idx, variant)
+        pulidas = _pulir_orden_rutas([source] * len(routes), routes, reports, items_idx, variant, deadline)
         relajadas = [i for i in relajadas if i not in pulidas]
     puertas = req["vehicle"].get("doors") or ["rear"]
     accesos = [_evaluar_acceso(r, rep.get("placements") or [], puertas)
@@ -1361,6 +1581,7 @@ def _solve_uniform(req: dict) -> dict:
             "rutas_nucleo": rutas_nucleo,
             "ajuste_flota": ajuste_flota,
             "mediacion": mediacion,
+            "rutas_invertidas": invertidas,
             "reopt_sec": round(reopt_sec, 2),
             "reopt_gain_m": round(reopt_gain, 1),
             "acceso": _resumen_acceso(accesos, puertas),

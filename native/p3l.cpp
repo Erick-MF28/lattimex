@@ -168,10 +168,12 @@ struct Packer {
   }
 
   // devuelve volumen colocado; deja `boxes`
-  double run(const std::vector<int>& seq, const std::vector<int>& rotpref, bool stop_on_fail) {
+  double run(const std::vector<int>& seq, const std::vector<int>& rotpref, bool stop_on_fail,
+             std::chrono::steady_clock::time_point cutoff) {
     boxes.clear(); xs.assign(1, 0.0); ys.assign(1, 0.0);
     double v = 0.0;
     for (size_t k = 0; k < seq.size(); ++k) {
+      if (std::chrono::steady_clock::now() >= cutoff) break;
       if (place(seq[k], rotpref[seq[k]])) v += it[seq[k]].vol;
       else if (stop_on_fail) return v;
     }
@@ -250,10 +252,10 @@ bool beam_search(const std::vector<Item>& items, Params P, int width, int per_it
 extern "C" {
 // Devuelve 1 si coloca todo. out_pos[3i], out_dims[3i] (l,w,h ya rotados), out_placed[i].
 // stats: [0] iteraciones, [1] reinicio exitoso, [2] mejor volumen
-int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
+int p3l_pack2(int n, const double* dims, const int* rank, const uint8_t* fragile,
                                    const uint8_t* rot, double L, double W, double H, int support, double alpha,
                                    int fragility, int lifo, int flags, int max_iters, double time_ms, uint32_t seed,
-                                   double* out_pos, double* out_dims, uint8_t* out_placed, double* stats) {
+                                   double* out_pos, double* out_dims, uint8_t* out_placed, double* stats, double first_ms) {
   auto t0 = std::chrono::steady_clock::now();
   auto elapsed = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); };
   std::vector<Item> items(n);
@@ -337,10 +339,18 @@ int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
     for (int r = 0; r < RULES; ++r) starts.push_back({base(k), r});
   std::vector<int> rotpref(n, 0);
   std::vector<std::pair<double, size_t>> scored;
+  const auto cutoff = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+      std::chrono::duration<double, std::milli>(time_ms));
+  // 2.1: con posiciones de esquina, la primera pasada puede terminar aunque rebase time_ms (hasta first_ms): cortada a
+  // la mitad no sirve y en un equipo lento u ocupado se perdia un acomodo que si existe. Las demas respetan time_ms.
+  const auto first_cutoff = (flags & 2) || first_ms <= time_ms ? cutoff
+      : t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double, std::milli>(first_ms));
   for (size_t s = 0; s < starts.size() && !done; ++s) {
+    if (std::chrono::steady_clock::now() >= (s == 0 ? first_cutoff : cutoff)) break;
     P.rule = starts[s].second;
     Packer pk(items, P);
-    double v = pk.run(starts[s].first, rotpref, false);
+    double v = pk.run(starts[s].first, rotpref, false, s == 0 ? first_cutoff : cutoff);
     ++it_count;
     scored.push_back({v, s});
     if (v > best_v) { best_v = v; best_boxes = pk.boxes; }
@@ -349,12 +359,12 @@ int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
   // fase 2: búsqueda local iterada desde los mejores arranques
   std::sort(scored.begin(), scored.end(), [](auto& a, auto& b) { return a.first > b.first; });
   size_t si = 0;
-  while (!done && it_count < max_iters && elapsed() < time_ms) {
+  while (!done && !scored.empty() && it_count < max_iters && elapsed() < time_ms) {
     size_t s = scored[si % std::min<size_t>(3, scored.size())].second; ++si;
     std::vector<int> cur = starts[s].first; std::vector<int> crot(n, 0);
     P.rule = starts[s].second;
     Packer pk(items, P);
-    double cur_v = pk.run(cur, crot, false);
+    double cur_v = pk.run(cur, crot, false, cutoff);
     int stall = 0;
     while (!done && stall < 40 && it_count < max_iters && elapsed() < time_ms) {
       std::vector<int> cand = cur; std::vector<int> crot2 = crot;
@@ -369,7 +379,7 @@ int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
         if (lifo && std::abs(items[cand[a]].rank - items[cand[b]].rank) > 1) continue;
         std::swap(cand[a], cand[b]);
       }
-      double v = pk.run(cand, crot2, false);
+      double v = pk.run(cand, crot2, false, cutoff);
       ++it_count;
       if (v > best_v) { best_v = v; best_boxes = pk.boxes; }
       if ((int)pk.boxes.size() == n) { done = true; break; }
@@ -385,5 +395,13 @@ int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
   }
   stats[0] = it_count; stats[2] = best_v / (total > 0 ? total : 1);
   return (int)best_boxes.size() == n ? 1 : 0;
+}
+
+// Interfaz anterior a 2.1: sin margen para la primera pasada.
+int p3l_pack(int n, const double* dims, const int* rank, const uint8_t* fragile,
+                                   const uint8_t* rot, double L, double W, double H, int support, double alpha,
+                                   int fragility, int lifo, int flags, int max_iters, double time_ms, uint32_t seed,
+                                   double* out_pos, double* out_dims, uint8_t* out_placed, double* stats) {
+  return p3l_pack2(n, dims, rank, fragile, rot, L, W, H, support, alpha, fragility, lifo, flags, max_iters, time_ms, seed, out_pos, out_dims, out_placed, stats, time_ms);
 }
 }

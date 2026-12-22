@@ -27,7 +27,7 @@ def _insertion(matrix, route, node):
     return min(positions)
 
 
-def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, deadline, exact=True):
+def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, deadline, exact=True, geometry=None):
     """Bounded backtracking, most constrained customers first; exact used fleet."""
     k = len(caps)
     order = sorted(nodes, key=lambda n: (len(eligible[n]),
@@ -45,6 +45,8 @@ def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, de
             if exact and len(order) - pos == empty and routes[i]:
                 continue
             if loads[i] + volumes[node] > caps[i] + 1e-6 or masses[i] + weights[node] > limits[i] + 1e-6:
+                continue
+            if geometry and not geometry.fits(i, routes[i]+[node]):
                 continue
             delta, at = _insertion(matrix, routes[i], node)
             pressure = max((loads[i]+volumes[node])/caps[i], (masses[i]+weights[node])/limits[i])
@@ -88,7 +90,9 @@ def solve_fleet(req, er):
     deadline = started + max(budget * er.PERFILES.get(profile, er.PERFILES['fast'])['reloj'], budget + 30)
     exact = req.get("fleet_mode", "exact") == "exact"
     deadline = min(deadline, req.get("_deadline", deadline))
-    assignment_deadline = min(deadline, started + max(1., budget * .25))
+    from adaptativo import Geometry
+    geo = Geometry(req, fleet)
+    geo.meta.update(selected="flota", reason="unidades-heterogeneas")
     variant = er._variant(req.get('constraints') or {})
     sources = [er._normalized_source(dict(req, vehicle=v), 1) for v in fleet]
     items = er._items_by_customer(sources[0])
@@ -107,7 +111,7 @@ def solve_fleet(req, er):
     counters = {'assignment_states': 0, 'assignment_candidates': 0, 'repair_candidates': 0}
 
     def capacity_ok(route, i):
-        return bool(route and all(i in eligible[n] for n in route) and
+        return bool(route and all(i in eligible[n] for n in route) and geo.fits(i, route) and
             sum(volumes[n] for n in route) <= caps[i] + 1e-6 and
             sum(weights[n] for n in route) <= limits[i] + 1e-6)
 
@@ -115,7 +119,12 @@ def solve_fleet(req, er):
         return er._pack_route(sources[i], route, i, items, variant, cache, deadline=deadline, perfil=profile)
 
     def key(routes, reports):
-        return er._clave_solucion(matrix, routes, reports)
+        raw = er._clave_solucion(matrix, routes, reports)
+        if raw[0]:
+            return raw
+        blocked = sum(not er._evaluar_acceso(r, rep["placements"], fleet[i].get("doors") or ["rear"])["factible"]
+                      for i, (r, rep) in enumerate(zip(routes, reports)))
+        return (blocked, *raw[1:])
 
     best = None
     assignments = set()
@@ -124,8 +133,10 @@ def solve_fleet(req, er):
         for attempt in range(ASSIGNMENT_STARTS):
             if time.perf_counter() > deadline:
                 break
+            # 2.1: plazo por intento. Con uno común, el acomodo del primer reparto dejaba sin tiempo a los equilibrados.
+            assignment_deadline = min(deadline, time.perf_counter() + max(1., budget * .25))
             routes, states = _assign(matrix, nodes, eligible, volumes, weights, caps, limits,
-                                     attempt, assignment_deadline, exact=exact or (attempt > 0 and len(nodes) >= k))
+                                     attempt, assignment_deadline, exact=exact or (attempt > 0 and len(nodes) >= k), geometry=geo)
             counters['assignment_states'] += states
             if routes is None:
                 continue
@@ -150,7 +161,7 @@ def solve_fleet(req, er):
             candidate = (key(routes, reports), routes, reports)
             if best is None or candidate[0] < best[0]:
                 best = candidate
-            if candidate[0][0] == 0:
+            if candidate[0][0] == 0 and not geo.meta["enabled"]["reassign"]:
                 break
 
     if best is not None:
@@ -217,7 +228,15 @@ def solve_fleet(req, er):
             if er._route_distance_m(matrix, sequence) >= er._route_distance_m(matrix, route) - 1e-6:
                 continue
             report = pack(sequence, i)
-            if report['status'] == 'heuristic-feasible':
+            if report["status"] != "heuristic-feasible" and geo.meta["enabled"].get("turn"):
+                # 2.1: el mismo recorrido en sentido contrario puede caber aunque éste no quepa.
+                back = sequence[::-1]
+                if er._route_distance_m(matrix, back) < er._route_distance_m(matrix, route) - 1e-6:
+                    other = pack(back, i)
+                    if other["status"] == "heuristic-feasible":
+                        sequence, report = back, other
+            if (report["status"] == "heuristic-feasible" and
+                    er._evaluar_acceso(sequence, report["placements"], fleet[i].get("doors") or ["rear"])["factible"]):
                 routes[i], reports[i] = sequence, report
     else:
         routes, reports = [], []
@@ -227,7 +246,7 @@ def solve_fleet(req, er):
     if routes and not req.get('strict_lifo') and er._sin_lifo(variant) != variant:
         for i, route in enumerate(routes):
             if reports[i]['status'] != 'heuristic-feasible':
-                report = er._pack_route(sources[i], route, i, items, variant, cache, perfil=profile, relajar=True)
+                report = er._pack_route(sources[i], route, i, items, variant, cache, perfil=profile, relajar=True, deadline=deadline)
                 if report['status'] == 'heuristic-feasible':
                     reports[i] = report; relaxed.append(i)
     feasible = (len(routes) == k and all(report['status'] == 'heuristic-feasible' for report in reports)
@@ -235,7 +254,7 @@ def solve_fleet(req, er):
     if routes:
         assert sorted(n for route in routes for n in route) == nodes
     if feasible:
-        polished = er._pulir_orden_rutas(sources, routes, reports, items, variant)
+        polished = er._pulir_orden_rutas(sources, routes, reports, items, variant, deadline)
         relaxed = [i for i in relaxed if i not in polished]
     accesses = [er._evaluar_acceso(route, report.get('placements') or [], fleet[i].get('doors', ['rear']))
         if report['status'] == 'heuristic-feasible' else None

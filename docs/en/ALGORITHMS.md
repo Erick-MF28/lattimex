@@ -8,7 +8,7 @@ on their own, without the Planner, the map or the server.
 
 ```bash
 python -m pip install -r requirements.txt
-python -m lattimex build          # compiles the 8 cores in this table
+python -m lattimex build          # compiles the cores on this page
 ```
 
 ## Routing
@@ -48,6 +48,19 @@ python -m lattimex build          # compiles the 8 cores in this table
 ```
 
 The checker `p3l_packer.verify` reviews any placement with the same semantics as Krebs et al.'s public validator.
+
+## How the Planner repairs and improves a plan (2.1)
+
+Routing proposes and 3D loading decides. In between, the Planner applies these steps within the time limit of the request:
+
+| Step | What it does | Source |
+|---|---|---|
+| **Load repair** | If a route does not fit, it tries the reverse direction, moves or swaps stops and, if needed, uses bisection to find how many to take out and where to place them | [`engine/plan_fisico.py`](../../lattimex/engine/plan_fisico.py) |
+| **3D reinsertion** | With long items, it proposes complete assignments that consider the load from the start. The proposal never authorizes dispatch: everything is loaded and checked again | [`native/reinsert3d.cpp`](../../native/reinsert3d.cpp) · [`engine/reinsert3d.py`](../../lattimex/engine/reinsert3d.py) |
+| **Shift** | Without time windows, if a route returns late it moves a few stops before rebuilding the whole assignment | [`engine/jornada_local.py`](../../lattimex/engine/jornada_local.py) |
+| **Plan polishing** | With a plan that can already be dispatched, it removes kilometers without changing the service, delaying the last return or asking for more handling | [`engine/cierre.py`](../../lattimex/engine/cierre.py) |
+
+Each step can be turned off for study with the `adaptive` field of the [local API](API_LOCAL.md).
 
 ## From Python
 

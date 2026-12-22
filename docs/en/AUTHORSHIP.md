@@ -43,6 +43,21 @@ name. The published ideas that the engine implements are cited in
 
 ## Versions and fingerprints
 
+### Version 2.1.0
+
+Engine `lattimex-engine-2.1.0`. New or modified native sources (SHA-256, LF line endings):
+
+| File | SHA-256 |
+|---|---|
+| `native/reinsert3d.cpp` (new) | `2a2a73d00b9fe0d259cb84233803a5dc36b21dfd244030fdaf25cfcf3428b93b` |
+| `native/p3l.cpp` | `73be341348dfe7d9c681c4e9ef97f597e861b92b418a32d53e32b0975e7ad033` |
+| `native/h4.cpp` | `407248c6573efad8a5a22edad5127580eb1b95b56aca8128a3bec9bb13c817d6` |
+
+Textual comparison of these three files and of the modules `adaptativo`, `cierre`, `jornada_local`, `reinsert3d`,
+`plan_fisico`, `r3l` and `fleet_runtime`, with the method described above, reviewed on 2026-12-22: 0 identical lines
+with FILO2 and with the HGS implementations consulted. The 12-token fragments in common are generic
+(`std::vector<std::pair<double,`). The comparison with the Krebs validator was not repeated for this version.
+
 ### Version 1.3.0
 
 Engine `lattimex-engine-1.9.0`, corrected-clock SENDA5. LF source `native/senda5_core.cpp`:

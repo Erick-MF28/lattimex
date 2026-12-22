@@ -7,7 +7,7 @@
 Un **Planner listo para instalar**, el **motor de optimización** que lo mueve<br>
 y la **investigación** que lo respalda. Todo con licencia MIT.
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.0.13-2747d9)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.1.0-2747d9)](CHANGELOG.md)
 [![Núcleos](https://img.shields.io/badge/n%C3%BAcleos-SENDA5%20%C2%B7%20SENDA--TW-2747d9)](#resultados)
 [![Pruebas](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml/badge.svg)](https://github.com/Erick-MF28/lattimex/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-f59e0b)](LICENSE)
@@ -48,9 +48,9 @@ Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que exp
 
 ## Instalar en Windows
 
-**Actualización a 2.0.13.** Vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
+**Actualización a 2.1.0.** Si viene de la 2.0.12 o anterior, vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
 
-1. Descargue `ComercialPlanner-2.0.13-setup.exe` y `implementador-2.0.13-windows.zip` del paquete local o de [Releases](https://github.com/Erick-MF28/lattimex/releases) cuando figure la versión 2.0.13.
+1. Descargue `ComercialPlanner-2.1.0-setup.exe` y `implementador-2.1.0-windows.zip` del paquete local o de [Releases](https://github.com/Erick-MF28/lattimex/releases) cuando figure la versión 2.1.0.
 2. Instale el Planner y ábralo desde el menú Inicio. La primera vez, elija su ciudad y pulse **Preparar mapa**. El Planner se abre en español o en inglés según el idioma de Windows; el selector **ES | EN** de la barra superior lo cambia.
 3. Con la herramienta de configuración, cree su cuenta y dé de alta sus centros de distribución, unidades y operarios:
 
@@ -63,7 +63,7 @@ Los algoritmos puros, cada uno en un archivo de C++, y guías educativas que exp
 La [guía de implementación](docs/GUIA_IMPLEMENTACION.md) explica cada paso, los roles de las cuentas, cómo usarlo desde varias computadoras de la oficina y qué hacer si algo falla. El instalador no tiene firma digital, así que Windows puede pedir **Más información → Ejecutar de todas formas**. Antes de instalar, compruebe que la descarga es la publicada: la huella SHA-256 de cada archivo aparece en la página de la versión.
 
 ```powershell
-Get-FileHash .\ComercialPlanner-2.0.13-setup.exe -Algorithm SHA256
+Get-FileHash .\ComercialPlanner-2.1.0-setup.exe -Algorithm SHA256
 ```
 
 > [!NOTE]
@@ -105,15 +105,28 @@ El Planner y el motor corren en la misma computadora. El servidor escucha en `12
 
 | Pieza | Qué hace | Dónde está |
 |---|---|---|
-| **SENDA5** | Ruteo con capacidad (CVRP). Se usa cuando ninguna guía trae ventana de entrega. | [`native/senda5_core.cpp`](native/senda5_core.cpp) |
-| **SENDA-TW** | Ruteo con ventanas de tiempo duras (VRPTW): puede esperar, nunca entrega fuera de la ventana y vuelve antes del cierre de la jornada. | [`native/senda_tw_core.cpp`](native/senda_tw_core.cpp) · [`engine/ventanas.py`](lattimex/engine/ventanas.py) |
+| **SENDA5** | Ruteo con capacidad (CVRP). Se usa sin ventanas de entrega y con unidades iguales. | [`native/senda5_core.cpp`](native/senda5_core.cpp) |
+| **SENDA-TW** | Ruteo con ventanas de tiempo duras (VRPTW): puede esperar, nunca entrega fuera de la ventana y vuelve antes del cierre de la jornada. Desde 2.1 también reparte la flota mixta sin ventanas. | [`native/senda_tw_core.cpp`](native/senda_tw_core.cpp) · [`engine/ventanas.py`](lattimex/engine/ventanas.py) |
 | **P3L y H4** | Acomodo 3D con peso, apoyo, fragilidad, no apilables y orden de descarga por puerta. H4 es el segundo intento cuando P3L no coloca todo. | [`native/p3l.cpp`](native/p3l.cpp) · [`native/h4.cpp`](native/h4.cpp) |
+| **Cierre del plan** | Desde 2.1, con el plan ya listo, usa el tiempo sobrante para quitar kilómetros y vuelve a verificar la carga en cada cambio. | [`engine/cierre.py`](lattimex/engine/cierre.py) |
 | **Servidor y Planner** | API local, SQLite, cuentas por rol, folios, bitácora y la interfaz web. | [`lattimex/server.py`](lattimex/server.py) · [`lattimex/planner_v2/`](lattimex/planner_v2/) |
 | **Herramienta de configuración** | Cuentas, CEDIS, mapa, catálogo, imágenes, correo y modo red. | [`herramientas/`](herramientas/) |
 
 ## Resultados
 
 Medimos cada núcleo contra los solucionadores de referencia en las instancias públicas de la literatura, con el mismo reloj para todos, un hilo y verificación independiente de cada ruta. Los resultados se publican con sus límites.
+
+### Planner 2.1: solicitudes que se pueden despachar
+
+Solicitudes sintéticas sobre calles de Querétaro y Monterrey, con el reloj del Planner. El código se congeló antes de generar los dos paneles y cada solicitud trae un plan de carga comprobado, así que todas tienen solución. Un verificador independiente revisó cada plan.
+
+| Panel | Solicitudes | 2.0.13 | **2.1.0** |
+|---|---:|---:|---:|
+| Carga general: flota igual y mixta, con y sin ventanas | 32 | 27 | **32** |
+| Piezas largas | 24 | 1 | **24** |
+
+- En los 27 casos de carga general que ambas versiones resuelven, 2.1.0 recorre **5.9 % menos** (IC 95 % de 3.0 a 9.1 %) y en ninguno recorre más.
+- **Límites:** son pedidos sintéticos, no jornadas reales. La diferencia de 5 despachos en carga general no es concluyente por sí sola (p = 0.06). El último regreso puede ser más tarde dentro de la jornada, hasta 37 min en un caso. [Datos por corrida](docs/planner_2_1_medicion.csv).
 
 ### SENDA-TW: ventanas de tiempo
 

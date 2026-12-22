@@ -1,5 +1,26 @@
 # Cambios
 
+## 2.1.0 — 22 de diciembre de 2026
+
+**Más operaciones que se pueden despachar y menos kilómetros.** En solicitudes nuevas que ninguna versión había visto, 2.1.0 deja listas 32 de 32 de carga general (2.0.13: 27) y 24 de 24 con piezas largas (2.0.13: 1). Son pedidos sintéticos sobre calles reales; [resultados y límites](README.md#resultados).
+
+**Planner**
+
+- El detalle de la ruta avisa cuando la unidad puede salir más tarde y volver a la misma hora, por ejemplo «Puede salir a las 08:35 y regresar a la misma hora: evita 35 min de espera». No cambia la salida elegida.
+- Con flota mixta sin ventanas, la salida y el regreso son los calculados por el motor y no un estimado.
+
+**Motor**
+
+- **Piezas largas:** reinserción que considera la carga desde el reparto (`native/reinsert3d.cpp`) y acomodo lateral.
+- **Flota mixta sin ventanas:** SENDA-TW reparte entre todas las unidades con la jornada como horario. Antes las entregas de cada unidad quedaban fijas y la respuesta podía rebasar el límite de tiempo.
+- **Rutas que no caben:** prueba el sentido inverso, traslada, intercambia y busca cuántas entregas sacar. Si queda tiempo, intenta otro reparto.
+- **Jornada sin ventanas:** ajusta sólo las rutas que vuelven tarde. Ya no cambia un plan por otro con más kilómetros y peor regreso.
+- **Cierre del plan:** con el plan listo, usa el tiempo sobrante para quitar kilómetros. Cada cambio conserva el servicio, no retrasa el último regreso y vuelve a verificar la carga.
+- **Límite de tiempo:** R3L y las reparaciones respetan un plazo común.
+- **Opciones de estudio:** el campo `adaptive` de la API apaga cada paso por separado.
+
+**Límites conocidos.** El motor minimiza kilómetros y no reparte el trabajo por igual entre unidades. Con cargas muy justas el resultado puede variar entre corridas porque depende del tiempo disponible.
+
 ## 2.0.13 — diciembre de 2026
 
 - SENDA5 corrige la restauración de los índices de ruta y posición tras deshacer movimientos.

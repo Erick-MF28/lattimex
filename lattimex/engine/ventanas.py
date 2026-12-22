@@ -565,13 +565,13 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
     by_vehicle, pend = plan.assign(routes, asign, pend, clientes)
     if solo_ruteo:
         return len(pend) + len(sin_asignar), [r[:] for r in by_vehicle if r]
-    for c in pend:
-        marca(c, "sin-unidad-en-ventana", "No se encontró una unidad con capacidad y horario compatibles.")
-
+    from adaptativo import select
     packed_at = time.perf_counter()
-    asign, routes, reports, pendientes_3d = plan.load(by_vehicle)
+    asign, routes, reports, pendientes_3d = select(plan, req, clientes, by_vehicle, pend)
     for c in pendientes_3d:
-        if time.perf_counter() >= deadline:
+        if c in pend and time.perf_counter() < deadline:
+            marca(c, "sin-unidad-en-ventana", "No se encontró una unidad con capacidad y horario compatibles.")
+        elif time.perf_counter() >= deadline:
             marca(c, "tiempo-agotado", "Terminó el tiempo de búsqueda sin verificar el acomodo.")
         else:
             marca(c, "sin-cupo-3d", "No se encontró un acomodo 3D verificado con las unidades disponibles.")

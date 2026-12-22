@@ -1,7 +1,7 @@
 # Architecture
 
-Version 2.0.13 uses engine `lattimex-engine-2.0.13`: SENDA5 (`native/senda5_core.cpp`) without delivery
-windows, SENDA-TW (`native/senda_tw_core.cpp`) with windows, and P3L with H4 as fallback for 3D loading.
+Version 2.1.0 uses engine `lattimex-engine-2.1.0`: SENDA5 (`native/senda5_core.cpp`) without delivery
+windows and with equal vehicles, SENDA-TW (`native/senda_tw_core.cpp`) with windows or mixed fleets, and P3L with H4 as fallback for 3D loading.
 [SENDA5 results](SENDA5.md) · [SENDA-TW guide](../../paper/senda_tw_guide_en.pdf).
 
 *[Versión en español](../ARCHITECTURE.md)*
@@ -24,10 +24,12 @@ Planner (lattimex/planner_v2)               python -m lattimex serve  → lattim
                                                             │
                                                             ├── map_preparation.py  road matrix of the job
                                                             └── engine_runtime.solve()
-                                                                  ├── SENDA5 routing (native/senda5_core.cpp) or SENDA-TW with windows (engine/ventanas.py)
+                                                                  ├── SENDA5 routing (native/senda5_core.cpp) or SENDA-TW with windows or mixed fleets (engine/ventanas.py)
                                                                   ├── P3L 3D packing (native/p3l.cpp), H4 fallback (native/h4.cpp) + strict checker
                                                                   ├── R3L (fleet_mode=up_to only, small instances)
                                                                   ├── fixed-fleet mediation
+                                                                  ├── load repair (plan_fisico.py, adaptativo.py, reinsert3d.py) and shift repair (jornada_local.py)
+                                                                  ├── plan polishing (engine/cierre.py)
                                                                   ├── unloading plan by door
                                                                   └── solution verification
 ```

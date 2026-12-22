@@ -43,6 +43,21 @@ motores por su nombre. Las ideas publicadas que el motor implementa se citan en
 
 ## Versiones y huellas
 
+### Versión 2.1.0
+
+Motor `lattimex-engine-2.1.0`. Fuentes nativos nuevos o modificados (SHA-256, finales de línea LF):
+
+| Archivo | SHA-256 |
+|---|---|
+| `native/reinsert3d.cpp` (nuevo) | `2a2a73d00b9fe0d259cb84233803a5dc36b21dfd244030fdaf25cfcf3428b93b` |
+| `native/p3l.cpp` | `73be341348dfe7d9c681c4e9ef97f597e861b92b418a32d53e32b0975e7ad033` |
+| `native/h4.cpp` | `407248c6573efad8a5a22edad5127580eb1b95b56aca8128a3bec9bb13c817d6` |
+
+Comparación textual de estos tres archivos y de los módulos `adaptativo`, `cierre`, `jornada_local`, `reinsert3d`,
+`plan_fisico`, `r3l` y `fleet_runtime`, con la metodología descrita arriba y revisada el 22/12/2026: 0 líneas
+idénticas con FILO2 y con las implementaciones de HGS consultadas. Los fragmentos de 12 tokens en común son genéricos
+(`std::vector<std::pair<double,`). En esta versión no se repitió la comparación con el validador de Krebs.
+
 ### Versión 1.3.0
 
 Motor `lattimex-engine-1.9.0`, núcleo SENDA5 con reloj corregido. Fuente LF

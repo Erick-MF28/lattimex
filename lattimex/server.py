@@ -170,6 +170,8 @@ def validate_solve(payload: dict) -> dict:
     if fleet_mode not in ("exact", "up_to"):
         raise ValueError("fleet_mode debe ser 'exact' o 'up_to'")
     # Comercial Planner v2.0: ventana de entrega por destino (minutos del día) y servicio por destino.
+    from .policy import options
+    adaptive = options(payload.get("adaptive"))
     strict_lifo = payload.get("strict_lifo", False)
     if not isinstance(strict_lifo, bool):
         raise ValueError("strict_lifo debe ser booleano")
@@ -218,7 +220,7 @@ def validate_solve(payload: dict) -> dict:
         "budget_sec": finite_number(payload.get("budget_sec", 15), minimum=1, maximum=MAX_BUDGET_SEC,
                                     field="budget_sec"),
         "perfil": perfil, "fleet_mode": fleet_mode, "router": router, "strict_lifo": strict_lifo,
-        "matrix_sec": matrix_sec, "seed": seed,
+        "matrix_sec": matrix_sec, "seed": seed, "adaptive": adaptive,
         "time_windows": time_windows, "service_min": service, "schedule": schedule,
     }
 

@@ -1,5 +1,26 @@
 # Changes
 
+## 2.1.0 — December 22, 2026
+
+**More operations ready to dispatch, fewer kilometers.** On new requests no version had seen, 2.1.0 gets 32 of 32 general cargo requests ready (2.0.13: 27) and 24 of 24 with long items (2.0.13: 1). These are synthetic orders on real streets; [results and limits](../../README.en.md#results).
+
+**Planner**
+
+- The route detail tells you when a vehicle can leave later and return at the same time, for example "It can leave at 08:35 and still return at the same time, avoiding 35 min of waiting". It does not change the departure you chose.
+- With a mixed fleet and no time windows, departure and return times now come from the engine instead of an estimate.
+
+**Engine**
+
+- **Long items:** reinsertion that considers the load while assigning stops (`native/reinsert3d.cpp`), plus side-by-side loading.
+- **Mixed fleet without time windows:** SENDA-TW assigns stops across all vehicles using the shift as the schedule. Stops used to stay fixed to each vehicle, and the answer could exceed the time limit.
+- **Routes that do not fit:** it tries the reverse direction, moves, swaps and searches how many stops to take out. If time remains, it tries another assignment.
+- **Shift without time windows:** only the routes that return late are adjusted. A plan is no longer replaced by one with more kilometers and a later return.
+- **Plan polishing:** once the plan is ready, the remaining time is used to remove kilometers. Every change keeps the service, does not delay the last return and checks the load again.
+- **Time limit:** R3L and the repairs share one deadline.
+- **Study options:** the `adaptive` field of the API turns each step off separately.
+
+**Known limits.** The engine minimizes kilometers and does not balance work between vehicles. With very tight loads the result can vary between runs because it depends on the time available.
+
 ## 2.0.13 — December 2026
 
 - SENDA5 restores route and position indices correctly after rolling back moves.

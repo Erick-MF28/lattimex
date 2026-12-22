@@ -250,7 +250,7 @@ class LocalApiTest(unittest.TestCase):
         result = st_["result"]
         self.assertTrue(result["feasible"])
         self.assertEqual(result["metrics"]["nucleo"], "senda5")
-        self.assertEqual(result["engine"]["name"], "lattimex-engine-2.0.13")
+        self.assertEqual(result["engine"]["name"], "lattimex-engine-2.1.0")
         served = sorted(n for r in result["routes"] for n in r["sequence"])
         self.assertEqual(served, list(range(1, 13)))
         self.assertTrue(all("placements" in r for r in result["routes"]))

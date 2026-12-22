@@ -8,7 +8,7 @@ correr y comparar por separado, sin el Planner, el mapa ni el servidor.
 
 ```bash
 python -m pip install -r requirements.txt
-python -m lattimex build          # compila los 8 núcleos de esta tabla
+python -m lattimex build          # compila los núcleos de esta página
 ```
 
 ## Ruteo
@@ -49,6 +49,19 @@ Formato de `cajas.json` (medidas en cm; `stop` 1 = primera entrega; `constraints
 
 El verificador `p3l_packer.verify` revisa cualquier acomodo con la misma semántica que el validador público de
 Krebs et al.
+
+## Cómo repara y mejora un plan el Planner (2.1)
+
+El ruteo propone y el acomodo 3D decide. Entre ambos, el Planner aplica estos pasos dentro del límite de tiempo de la solicitud:
+
+| Paso | Qué hace | Fuente |
+|---|---|---|
+| **Reparación de la carga** | Si una ruta no cabe, prueba el sentido inverso, traslada o intercambia entregas y, si hace falta, busca por bisección cuántas sacar y dónde colocarlas | [`engine/plan_fisico.py`](../lattimex/engine/plan_fisico.py) |
+| **Reinserción 3D** | Con piezas largas, propone repartos completos que consideran la carga desde el principio. La propuesta nunca autoriza el despacho: todo se vuelve a acomodar y verificar | [`native/reinsert3d.cpp`](../native/reinsert3d.cpp) · [`engine/reinsert3d.py`](../lattimex/engine/reinsert3d.py) |
+| **Jornada** | Sin ventanas, si una ruta vuelve tarde mueve pocas entregas antes de rehacer todo el reparto | [`engine/jornada_local.py`](../lattimex/engine/jornada_local.py) |
+| **Cierre del plan** | Con un plan que ya se puede despachar, quita kilómetros sin cambiar el servicio, sin retrasar el último regreso y sin pedir más movimientos de carga | [`engine/cierre.py`](../lattimex/engine/cierre.py) |
+
+Cada paso se puede apagar para estudiarlo con el campo `adaptive` de la [API local](API_LOCAL.md).
 
 ## Desde Python
 

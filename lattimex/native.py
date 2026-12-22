@@ -35,7 +35,8 @@ P3L_LIB = NATIVE_DIR / f"liblattimex_p3l{SUFFIX}"
 # Comercial Planner v2.0: núcleo con ventanas de tiempo (SENDA-TW2) y empacador H4.
 TW_LIB = NATIVE_DIR / f"libsenda_tw{SUFFIX}"
 H4_LIB = NATIVE_DIR / f"liblattimex_h4{SUFFIX}"
-TARGETS = ((NATIVE_SRC / "senda5_core.cpp", CORE5_LIB), (NATIVE_SRC / "senda3_core.cpp", CORE3_LIB), (NATIVE_SRC / "senda2_core.cpp", CORE2_LIB),
+INSERT_LIB = NATIVE_DIR / f"liblattimex_reinsert3d{SUFFIX}"
+TARGETS = ((NATIVE_SRC / "reinsert3d.cpp", INSERT_LIB), (NATIVE_SRC / "senda5_core.cpp", CORE5_LIB), (NATIVE_SRC / "senda3_core.cpp", CORE3_LIB), (NATIVE_SRC / "senda2_core.cpp", CORE2_LIB),
            (NATIVE_SRC / "senda_core.cpp", CORE_LIB),
            (NATIVE_SRC / "pack3d.cpp", PACK_LIB), (NATIVE_SRC / "p3l.cpp", P3L_LIB),
            (NATIVE_SRC / "senda_tw_core.cpp", TW_LIB), (NATIVE_SRC / "h4.cpp", H4_LIB))

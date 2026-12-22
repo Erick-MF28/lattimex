@@ -1,6 +1,6 @@
 # Comercial Planner 2.0: aplicación autocontenida e instalador.
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build_comercial.ps1
-# Resultado: dist\ComercialPlanner\ComercialPlanner.exe, dist\ComercialPlanner-2.0.x-setup.exe y dist\usb\implementador\implementador.exe (con Inno Setup 6).
+# Resultado: dist\ComercialPlanner\ComercialPlanner.exe, dist\ComercialPlanner-2.x.y-setup.exe y dist\usb\implementador\implementador.exe (con Inno Setup 6).
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Set-Location $Root
@@ -10,7 +10,7 @@ $Py = Join-Path $Venv "Scripts\python.exe"
 & $Py -m pip install --upgrade pip | Out-Null
 & $Py -m pip install -r requirements.txt pyinstaller ziglang
 if ($LASTEXITCODE -ne 0) { throw "No se pudieron instalar las dependencias." }
-# 1. Motor: SENDA5, SENDA-TW, P3L, H4 y empacador de respaldo, compilados para esta máquina.
+# 1. Motor: SENDA5, SENDA-TW, P3L, H4, reinserción 3D y empacador de respaldo, compilados para esta máquina.
 & $Py -m lattimex build
 if ($LASTEXITCODE -ne 0) { throw "Falló la compilación del motor." }
 # 2. Licencia en texto para el asistente de instalación.

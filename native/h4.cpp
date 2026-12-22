@@ -234,10 +234,12 @@ struct Packer {
   }
 
   // devuelve volumen colocado; deja `boxes`
-  double run(const std::vector<int>& seq, const std::vector<int>& rotpref, bool stop_on_fail) {
+  double run(const std::vector<int>& seq, const std::vector<int>& rotpref, bool stop_on_fail,
+             std::chrono::steady_clock::time_point cutoff) {
     boxes.clear(); xs.assign(1, 0.0); ys.assign(1, 0.0);
     double v = 0.0;
     for (size_t k = 0; k < seq.size(); ++k) {
+      if (std::chrono::steady_clock::now() >= cutoff) break;
       if (place(seq[k], rotpref[seq[k]])) v += it[seq[k]].vol;
       else if (stop_on_fail) return v;
     }
@@ -686,10 +688,13 @@ LTX_EXPORT int p3l_pack(int n, const double* dims, const int* rank, const uint8_
     for (int r = 0; r < RULES; ++r) starts.push_back({base(k), r});
   std::vector<int> rotpref(n, 0);
   std::vector<std::pair<double, size_t>> scored;
+  const auto cutoff = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+      std::chrono::duration<double, std::milli>(time_ms));
   for (size_t s = 0; s < starts.size() && !done; ++s) {
+    if (elapsed() >= time_ms) break;
     P.rule = starts[s].second;
     Packer pk(items, P);
-    double v = pk.run(starts[s].first, rotpref, false);
+    double v = pk.run(starts[s].first, rotpref, false, cutoff);
     ++it_count;
     scored.push_back({v, s});
     if (v > best_v) { best_v = v; best_boxes = pk.boxes; }
@@ -698,12 +703,12 @@ LTX_EXPORT int p3l_pack(int n, const double* dims, const int* rank, const uint8_
   // fase 2: búsqueda local iterada desde los mejores arranques
   std::sort(scored.begin(), scored.end(), [](auto& a, auto& b) { return a.first > b.first; });
   size_t si = 0;
-  while (!done && it_count < max_iters && elapsed() < time_ms) {
+  while (!done && !scored.empty() && it_count < max_iters && elapsed() < time_ms) {
     size_t s = scored[si % std::min<size_t>(3, scored.size())].second; ++si;
     std::vector<int> cur = starts[s].first; std::vector<int> crot(n, 0);
     P.rule = starts[s].second;
     Packer pk(items, P);
-    double cur_v = pk.run(cur, crot, false);
+    double cur_v = pk.run(cur, crot, false, cutoff);
     int stall = 0;
     while (!done && stall < 40 && it_count < max_iters && elapsed() < time_ms) {
       std::vector<int> cand = cur; std::vector<int> crot2 = crot;
@@ -718,7 +723,7 @@ LTX_EXPORT int p3l_pack(int n, const double* dims, const int* rank, const uint8_
         if (lifo && std::abs(items[cand[a]].rank - items[cand[b]].rank) > 1) continue;
         std::swap(cand[a], cand[b]);
       }
-      double v = pk.run(cand, crot2, false);
+      double v = pk.run(cand, crot2, false, cutoff);
       ++it_count;
       if (v > best_v) { best_v = v; best_boxes = pk.boxes; }
       if ((int)pk.boxes.size() == n) { done = true; break; }

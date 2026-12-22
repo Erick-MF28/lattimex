@@ -14,6 +14,7 @@ semántica; el motor sólo acepta un acomodo que la cumple.
 from __future__ import annotations
 
 import ctypes
+import time
 import os
 from pathlib import Path
 
@@ -28,7 +29,7 @@ VARIANT_FLAGS = {  # soporte, fragilidad, LIFO
 _D = ctypes.POINTER(ctypes.c_double)
 _I = ctypes.POINTER(ctypes.c_int32)
 _B = ctypes.POINTER(ctypes.c_uint8)
-_FN = None
+_FN = _FN2 = None
 _PATH = os.environ.get("LATTIMEX_P3L")
 if _PATH and Path(_PATH).exists():
     _lib = ctypes.CDLL(_PATH)
@@ -37,15 +38,21 @@ if _PATH and Path(_PATH).exists():
     _FN.argtypes = [ctypes.c_int, _D, _I, _B, _B, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int,
                     ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_double,
                     ctypes.c_uint32, _D, _D, _B, _D]
+    if hasattr(_lib, "p3l_pack2"):          # 2.1: último argumento, plazo de la primera pasada
+        _FN2 = _lib.p3l_pack2
+        _FN2.restype = ctypes.c_int
+        _FN2.argtypes = [*_FN.argtypes, ctypes.c_double]
 AVAILABLE = _FN is not None
 
 
 def pack(items: list[dict], cargo, variant: str, *, flags: int | None = None, time_ms: float = 50.0,
-         max_iters: int = 10 ** 6, seed: int = 1, alpha: float = SUPPORT_ALPHA):
+         max_iters: int = 10 ** 6, seed: int = 1, alpha: float = SUPPORT_ALPHA,
+         first_ms: float = 0.0):
     """Acomoda una ruta.
 
     items: [{'id', 'dims': [l, w, h], 'rank': posición de entrega (1 = primera), 'fragile'}].
     flags: None elige por tamaño (haz y posiciones enteras con <= 30 cajas; esquinas con más).
+    first_ms (2.1): plazo de la primera pasada con más de 30 cajas; permite terminarla aunque rebase time_ms.
     Devuelve (todas_colocadas, colocaciones) con colocaciones
     [{'id', 'x', 'y', 'z', 'l', 'w', 'h'}] (dimensiones ya rotadas)."""
     if _FN is None:
@@ -54,6 +61,16 @@ def pack(items: list[dict], cargo, variant: str, *, flags: int | None = None, ti
     sup, fra, lifo = VARIANT_FLAGS[variant]
     if flags is None:
         flags = 6 if n <= 30 else 1
+        # En piso amplio la malla entera consume el presupuesto antes de completar
+        # la primera capa. Probar primero las esquinas y descontar su tiempo real.
+        if (flags == 6 and n > 1 and sup and time_ms > 1 and max_iters >= 12
+                and cargo[0]*cargo[1]*n >= 100000):
+            start = time.perf_counter()
+            ok, quick = pack(items, cargo, variant, flags=1, time_ms=min(4., time_ms*.2),
+                             max_iters=12, seed=seed, alpha=alpha)
+            time_ms -= 1000*(time.perf_counter()-start)
+            if ok or time_ms <= 0:
+                return ok, quick
     arr = lambda t, v: (t * max(1, len(v)))(*v)
     dims = arr(ctypes.c_double, [float(d) for it in items for d in it["dims"]])
     rank = arr(ctypes.c_int32, [int(it["rank"]) for it in items])
@@ -61,8 +78,9 @@ def pack(items: list[dict], cargo, variant: str, *, flags: int | None = None, ti
     rot = arr(ctypes.c_uint8, [1] * n)
     pos = (ctypes.c_double * (3 * n + 3))(); od = (ctypes.c_double * (3 * n + 3))(); pl = (ctypes.c_uint8 * (n + 1))()
     st = (ctypes.c_double * 3)()
-    ok = _FN(n, dims, rank, frag, rot, float(cargo[0]), float(cargo[1]), float(cargo[2]), sup, alpha, fra, lifo,
-             int(flags), int(max_iters), float(time_ms), int(seed) & 0xFFFFFFFF, pos, od, pl, st)
+    args = (n, dims, rank, frag, rot, float(cargo[0]), float(cargo[1]), float(cargo[2]), sup, alpha, fra, lifo,
+            int(flags), int(max_iters), float(time_ms), int(seed) & 0xFFFFFFFF, pos, od, pl, st)
+    ok = _FN2(*args, float(first_ms)) if _FN2 is not None and first_ms > time_ms else _FN(*args)
     out = [{"id": items[i]["id"], "x": pos[3 * i], "y": pos[3 * i + 1], "z": pos[3 * i + 2],
             "l": od[3 * i], "w": od[3 * i + 1], "h": od[3 * i + 2]} for i in range(n) if pl[i]]
     return bool(ok), out

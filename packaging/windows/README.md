@@ -19,7 +19,7 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\build_comercial.ps1
 ```
 
 Requiere Python 3.11 (`py -3.11`) y, para el instalador, [Inno Setup 6](https://jrsoftware.org/isinfo.php).
-Genera `dist\ComercialPlanner-2.0.x-setup.exe` y `dist\usb\implementador\implementador.exe`.
+Genera `dist\ComercialPlanner-2.x.y-setup.exe` y `dist\usb\implementador\implementador.exe`.
 
 La misma ventana existe sin instalador: `python -m lattimex app`.
 
