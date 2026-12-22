@@ -1,5 +1,13 @@
 # Changes
 
+## 2.0.13 — December 2026
+
+- SENDA5 restores route and position indices correctly after rolling back moves.
+- SENDA-TW2 checks the assigned vehicle, departure, time windows and 3D loading. It tries moving or swapping orders before leaving stops unassigned. An unavailable time-window library now stops jobs that require it.
+- The Planner distinguishes exact and maximum fleet sizes, supports strict unloading order and displays coverage and dispatch status.
+- New maps use a directed road graph. The server checks each selected path and the return trip against the distance matrix. Rebuild older maps from OSM.
+- Results include the map fingerprint, engine information, stage timings and seed. The API accepts an optional travel-time matrix. CVRP adds the `--reloj-completo` command-line flag.
+
 ## 2.0.12 — December 2026
 
 **The Planner in English or Spanish.** Everything the user sees now has an English version; the code and the

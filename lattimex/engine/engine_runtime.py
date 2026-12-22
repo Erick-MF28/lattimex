@@ -54,7 +54,7 @@ _CORE2 = os.environ.get("LATTIMEX_CORE5") or os.environ.get("LATTIMEX_CORE3") or
 LIB2_PATH = Path(_CORE2) if _CORE2 else None
 NUCLEO2 = "senda5" if os.environ.get("LATTIMEX_CORE5") else ("senda3" if os.environ.get("LATTIMEX_CORE3") else "senda2")
 CORE_SHA = hashlib.sha256((LIB2_PATH or LIB_PATH).read_bytes()).hexdigest()[:12]
-ENGINE_VERSION = "lattimex-engine-2.0.0"
+from lattimex import ENGINE_VERSION
 # Selección del núcleo: "auto" (predeterminado), "senda5", "senda3", "senda2" (sinónimos: el núcleo cargado) o "senda".
 # En "auto" se usa ese núcleo salvo con
 # menos de RUTAS_CORTAS entregas por unidad, donde SENDA 1.0 fue mejor (paper/guia_senda2.pdf, §2.4:
@@ -930,19 +930,98 @@ def _resumen_acceso(accesos, puertas=None):
             "max_movimientos": max((a["movimientos_max"] for a in validos), default=0)}
 
 
-def solve(req: dict) -> dict:
-    """Keep the legacy homogeneous path; fleet assignments stay in the worker.
+def huella(variable):
+    path = os.environ.get(variable)
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12] if path else None
 
-    Comercial Planner v2.0: si alguna guía trae ventana de entrega (req["time_windows"]), rutea con SENDA-TW
-    (ventanas.py); si no, SENDA5 como hasta ahora."""
-    reiniciar_h4()
+
+def _estado_despacho(req, result):
+    """Separar el éxito del cálculo, la cobertura y la autorización para despachar."""
+    routes = result["routes"]
+    expected = {int(p["node"]) for p in req["packages"]}
+    fleet_count = len(req.get("fleet") or []) or int(req.get("fleet_count", 1))
+    exact = req.get("fleet_mode", "exact") == "exact"
+    used = [r.get("vehicle_index", i) for i, r in enumerate(routes)]
+    if len(set(used)) != len(used) or any(not 0 <= i < fleet_count for i in used):
+        raise ValueError("Asignación de unidades inválida")
+    fleet_ok = not exact or len(used) == fleet_count
+    warnings = result.setdefault("advertencias", [])
+    if not fleet_ok:
+        warnings.append({"codigo": "flota-exacta-incompleta",
+                         "mensaje": "No se logró usar cada unidad solicitada con una ruta no vacía."})
+    pending = result.setdefault("sin_asignar", [])
+    seen = [c for r in routes for c in r["sequence"]]
+    omitted = [x["node"] for x in pending]
+    if len(set(seen + omitted)) != len(seen + omitted) or not set(seen + omitted) <= expected:
+        raise ValueError("La solución contiene destinos desconocidos o duplicados")
+    for c in sorted(expected - set(seen + omitted)):
+        pending.append({"node": c, "codigo": "sin-ruta-verificada",
+                        "motivo": "No se encontró una asignación verificada.",
+                        "packages": [p["id"] for p in req["packages"] if p["node"] == c]})
+    overtime = {d["ruta"] for w in warnings if w["codigo"] == "jornada-excedida" for d in w["rutas"]}
+    ready = 0
+    by_node = {}
+    for package in req["packages"]:
+        by_node.setdefault(int(package["node"]), []).append(package)
+    for i, r in enumerate(routes):
+        if not r["sequence"]:
+            raise ValueError("El plan contiene una ruta vacía")
+        if r.get("packing_feasible"):
+            vehicle = req["fleet"][used[i]] if req.get("fleet") else req["vehicle"]
+            load = [p for node in r["sequence"] for p in by_node[node]]
+            ids = {str(p["id"]): p["node"] for p in load}
+            boxes = r.get("placements") or []
+            capacity = math.prod(vehicle["cargo_cm"])
+            if (len(boxes) != len(load) or len(ids) != len(load)
+                    or {str(b["guideId"]): b["clientIndex"] for b in boxes} != ids
+                    or sum(p.get("weight_kg", 0) for p in load) > vehicle["max_weight_kg"] + 1e-6
+                    or sum(math.prod(p["dims_cm"]) for p in load) > min(capacity, vehicle.get("max_volume_cm3", capacity)) + 1e-6):
+                raise ValueError("El acomodo no coincide con los bultos o la capacidad de la unidad")
+        r["despachable"] = bool(r.get("packing_feasible") and r.get("operational_feasible")
+                                and r.get("lifo_respetado", True) and i not in overtime)
+        if r["despachable"]:
+            ready += len(r["sequence"])
+    packed = bool(routes) and all(r["packing_feasible"] for r in routes)
+    complete = packed and not pending and len(seen) == len(expected)
+    feasible = complete and fleet_ok and bool(result["feasible"])
+    dispatch = feasible and ready == len(expected)
+    state = ("sin-rutas" if not routes else "parcial" if pending else
+             "listo" if dispatch else "requiere-revision")
+    result.update(completo=complete, feasible=feasible, packing_feasible=packed,
+                  flota_cumplida=fleet_ok, estado_despacho=state, despachable=dispatch,
+                  cobertura={"recibidas": len(expected), "asignadas": len(seen),
+                             "verificadas": ready, "pendientes": len(expected)-ready},
+                  solution_status="feasible" if feasible else "heuristic-unresolved")
+    if not routes:
+        result["operational_feasible"] = None
+        result["lifo_estricto"] = None
+    return result
+
+
+def solve(req: dict) -> dict:
     import ventanas
+    reiniciar_h4()
+    start = time.perf_counter()
+    budget = float(req.get("budget_sec", 10))
+    profile = PERFILES.get(req.get("perfil"), PERFILES["fast"])
+    limit = float(req.get("max_wall_sec", max(budget * profile["reloj"], budget + 30.0)))
+    req = dict(req, _deadline=start + limit)
+    if req.get("strict_lifo"):
+        req["constraints"] = dict(req.get("constraints") or {}, lifo=True)
     if ventanas.aplica(req):
-        return ventanas.solve_tw(req, sys.modules[__name__])
-    result = _solve_sin_ventanas(req)
-    if not req.get("matrix_m"):
-        return result
-    return _ajustar_a_jornada(req, result, ventanas)
+        result = ventanas.solve_tw(req, sys.modules[__name__])
+    else:
+        result = _solve_sin_ventanas(req)
+        if req.get("matrix_m") and result["routes"]:
+            result = _ajustar_a_jornada(req, result, ventanas)
+    result = _estado_despacho(req, result)
+    result.setdefault("metrics", {}).update(tiempos="matrix_sec" if req.get("matrix_sec") is not None else "speed_kmh",
+                                             runtime_sec=round(time.perf_counter()-start, 4),
+                                             seed=int(req.get("seed", 20260726)), budget_sec=budget,
+                                             wall_limit_sec=limit, wall_exceeded=time.perf_counter() > start + limit)
+    if result["metrics"].get("nucleo") == "senda":
+        result["engine"]["core"] = huella("LATTIMEX_CORE")
+    return result
 
 
 def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
@@ -958,7 +1037,7 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
     if not largas:
         return result
     me = sys.modules[__name__]
-    if ventanas._lib() is None:
+    if ventanas._lib() is None or time.perf_counter() >= req["_deadline"]:
         aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
         result.setdefault("advertencias", []).insert(0, aviso)
         return result
@@ -969,15 +1048,16 @@ def _ajustar_a_jornada(req: dict, result: dict, ventanas) -> dict:
         alto = max(ventanas.regresos_sin_ventanas(req, result)) - float(sch["return_min"]) + 1.0
         bajo, prueba = 0.0, dict(req, budget_sec=max(1.0, float(req.get("budget_sec", 10)) / 3))
         for _ in range(6):                      # resolución: (alto - bajo) / 64
+            if time.perf_counter() >= req["_deadline"]:
+                break
             medio = (bajo + alto) / 2
             if ventanas.solve_tw(prueba, me, extra_min=medio, solo_ruteo=True)[0]:
                 bajo = medio
             else:
                 alto = medio
         extra = alto
-    reiniciar_h4()
     tw = ventanas.solve_tw(req, me, extra_min=extra)
-    if tw.get("sin_asignar"):                   # defensa: nunca dejar guías fuera por la jornada
+    if tw.get("sin_asignar") or not tw["feasible"] or (req.get("fleet_mode", "exact") == "exact" and len(tw["routes"]) != len(result["routes"])):                   # defensa: nunca dejar guías fuera por la jornada
         aviso = ventanas.horas_extra(req, ventanas.regresos_sin_ventanas(req, result), ventanas.salidas_de_rutas(req, result))
         result.setdefault("advertencias", []).insert(0, aviso)
         result.setdefault("metrics", {})["por_jornada"] = dict(base, extra_min=None)
@@ -1003,12 +1083,12 @@ def _solve_sin_ventanas(req: dict) -> dict:
             raise ValueError("fleet invalida")
         if req.get("fleet_count", len(fleet)) != len(fleet):
             raise ValueError("fleet_count no coincide con fleet")
-        if len(fleet) > len({p["node"] for p in req["packages"]}):
+        if req.get("fleet_mode","exact") == "exact" and len(fleet) > len({p["node"] for p in req["packages"]}):
             raise ValueError("Mas unidades que destinos")
         if any(v != fleet[0] for v in fleet[1:]):
             from fleet_runtime import solve_fleet
             return solve_fleet(req, sys.modules[__name__])
-        req = dict(req, vehicle=fleet[0], fleet_count=len(fleet))
+        req = dict(req, vehicle=fleet[0], fleet_count=min(len(fleet), len(req["matrix_m"])-1))
         req.pop("fleet")
     if str(req.get("fleet_mode", "exact")).lower() == "up_to" and _r3l_aplica(req):
         result = _solve_r3l(req)
@@ -1081,7 +1161,7 @@ def _solve_r3l(req: dict) -> dict:
             "acceso": acceso, "packing_feasible": True, "operational_feasible": acceso["factible"],
             "sequence": [int(c) for c in r], "distance_m": round(_route_distance_m(matrix, r), 1),
             "packages": [it["id"] for c in r for it in items_idx.get(c, [])],
-            "loading_status": "heuristic-feasible", "utilization": vol / source["vehicle"]["capacity"],
+            "loading_status": "heuristic-feasible", "packer": "p3l", "utilization": vol / source["vehicle"]["capacity"],
             "placements": placements, "lifo_respetado": True, "restricciones_aplicadas": variant})
     accesos = [r["acceso"] for r in out_routes]
     return {
@@ -1163,11 +1243,12 @@ def _solve_uniform(req: dict) -> dict:
     routes = _solve_routing(matrix, demands, capacity, n, seed, budget * FRACCION_RUTEO,
                             warm=exact_warm, fleet_hint=fleet_count, router=nucleo)
     rutas_nucleo = len(routes)
-    if len(routes) < fleet_count:
+    exact = req.get('fleet_mode', 'exact') == 'exact'
+    if exact and len(routes) < fleet_count:
         # El nucleo trata la flota como maximo: conservar su solucion optimizada
         # y repartirla en las unidades pedidas, en vez de descartarla.
         routes = _ensure_route_count(routes, fleet_count)
-    if len(routes) != fleet_count or not _dual_ok(source, routes, alpha_cap):
+    if not routes or len(routes) > fleet_count or (exact and len(routes) != fleet_count) or not _dual_ok(source, routes, alpha_cap):
         routes = exact_warm
     ajuste_flota = ("nucleo" if rutas_nucleo == fleet_count and routes is not exact_warm
                     else ("division" if routes is not exact_warm else "construccion"))
@@ -1196,7 +1277,7 @@ def _solve_uniform(req: dict) -> dict:
     # empacan sin él (lifo_respetado=False). La versión 1.0.0 lo hacía en silencio, ruta por ruta,
     # antes de intentar la mediación.
     relajadas = []
-    if not feasible and _sin_lifo(variant) != variant:
+    if not feasible and not req.get("strict_lifo") and _sin_lifo(variant) != variant:
         for i, rep in enumerate(reports):
             if rep.get("status") != "heuristic-feasible":
                 rel = _pack_route(source, routes[i], i, items_idx, variant, cache, perfil=perfil, relajar=True)
@@ -1249,7 +1330,7 @@ def _solve_uniform(req: dict) -> dict:
             "sequence": [int(c) for c in r],
             "distance_m": round(_route_distance_m(matrix, r), 1),
             "packages": [it["id"] for c in r for it in items_idx.get(c, [])],
-            "loading_status": rep.get("status"),
+            "loading_status": rep.get("status"), "packer": rep.get("packer"),
             "utilization": rep.get("utilization"),
             "placements": rep.get("placements"),
             "lifo_respetado": rep.get("lifo_respetado", True),

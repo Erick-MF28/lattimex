@@ -16,12 +16,12 @@ Política del autor (23-nov-2026): si con las unidades y capacidades disponibles
 la guía se informa como NO ENTREGABLE en esta operación, con su motivo, y se sugiere agregar una unidad o dejarla
 pendiente para el día siguiente o la siguiente operación. Nunca se entrega fuera de ventana en silencio.
 
-Flota mixta: el núcleo maneja una sola capacidad. Se rutea con la mayor; las rutas más cargadas van a las unidades
-más grandes; si una ruta no cabe en la unidad que le toca, se le quitan entregas y se intentan reinsertar en otras
-rutas respetando capacidad y ventana. Lo que no cabe queda como no entregable.
+Flota mixta: el núcleo propone secuencias. PlanFisico valida kg, cm³, orientación, horario y acomodo
+por unidad, con reinserción e intercambio antes de dejar guías pendientes.
 """
 from __future__ import annotations
 
+from array import array
 import ctypes
 import os
 import time
@@ -82,7 +82,11 @@ def _lib():
 
 def aplica(req: dict) -> bool:
     tw = req.get("time_windows") or []
-    return any(w for w in tw) and _lib() is not None
+    if not any(tw[1:]):
+        return False
+    if _lib() is None:
+        raise RuntimeError("Se requieren ventanas de entrega y falta SENDA-TW. Repare la instalación o compile el motor.")
+    return True
 
 
 def excede_jornada(req: dict, result: dict) -> list[int]:
@@ -109,7 +113,8 @@ def regresos_sin_ventanas(req: dict, result: dict) -> list[float]:
         salida = salidas[i]
         seq = [int(c) for c in r.get("sequence") or []]
         path = [0, *seq, 0]
-        t = sum(float(matrix[a][b]) / speed for a, b in zip(path, path[1:]))
+        t = sum(req["matrix_sec"][a][b] if req.get("matrix_sec") is not None else float(matrix[a][b]) / speed
+                for a, b in zip(path, path[1:]))
         t += sum(60 * float(svc[c] if c < len(svc) and svc[c] is not None else sch["service_min"]) for c in seq)
         out.append(salida + t / 60)
     return out
@@ -232,26 +237,38 @@ def _reinsertar(I: Inst, routes, caps, pendientes, starts=None):
 
 def _senda_tw(I: Inst, clientes, routes, k, cap, seconds, seed):
     """Optimiza con el núcleo sobre los clientes servidos. Devuelve rutas en índices originales."""
+    deadline = min(time.perf_counter() + seconds, getattr(I, 'deadline', float('inf')))
     lib = _lib()
     nodes = [0, *clientes]
-    if len(clientes) < 3 or seconds < 0.05:
+    def respaldo(motivo):
+        I.fallback = motivo
         return routes
+
+    if len(clientes) < 3:
+        return respaldo("menos-de-tres-entregas")
+    if seconds < 0.05 or deadline <= time.perf_counter():
+        return respaldo("presupuesto-de-ruteo")
     loc = {c: i for i, c in enumerate(nodes)}
     n = len(nodes)
     arr = lambda xs: (ctypes.c_int * len(xs))(*[int(x) for x in xs])
-    dist = arr([I.t[a][b] for a in nodes for b in nodes])
+    raw = array("i", (I.t[a][b] for a in nodes for b in nodes))
+    dist = (ctypes.c_int * len(raw)).from_buffer(raw)
     flat = [x for r in routes if r for x in ([loc[c] for c in r] + [-1])]
     stride = 2 * n + 8
     out = (ctypes.c_int * stride)()
     stats = (ctypes.c_longlong * 13)()
-    cut = (ctypes.c_double * 1)(seconds)
+    args = (n, dist, arr([I.dem[c] for c in nodes]), arr([I.e[c] for c in nodes]),
+            arr([I.l[c] if c else I.H for c in nodes]), arr([I.s[c] for c in nodes]), int(cap), int(k),
+            arr(flat), len(flat))
     lib.stw_vecinos_temporales(CFG["vecinos_temporales"])
-    code = lib.stw_solve(n, dist, arr([I.dem[c] for c in nodes]), arr([I.e[c] for c in nodes]),
-                         arr([I.l[c] if c else I.H for c in nodes]), arr([I.s[c] for c in nodes]), int(cap), int(k),
-                         arr(flat), len(flat), float(seconds), int(seed), CFG["h7Every"], CFG["reOn"], CFG["kickOn"],
+    seconds = deadline - time.perf_counter() - 0.005
+    if seconds < 0.01:
+        return respaldo("presupuesto-de-ruteo")
+    cut = (ctypes.c_double * 1)(seconds)
+    code = lib.stw_solve(*args, seconds, int(seed), CFG["h7Every"], CFG["reOn"], CFG["kickOn"],
                          CFG["legacy"], cut, 1, out, stride, stats)
     if code != 0:
-        return routes
+        return respaldo(f"codigo-nativo-{code}")
     sol, cur = [], []
     for v in out:
         if v == -2:
@@ -261,11 +278,14 @@ def _senda_tw(I: Inst, clientes, routes, k, cap, seconds, seed):
                 sol.append(cur)
             cur = []
         else:
+            if not 0 < v < n:
+                return respaldo("indice-nativo-invalido")
             cur.append(nodes[v])
     servidos = sorted(c for r in sol for c in r)
-    if servidos != sorted(clientes) or not all(I.feasible(r) for r in sol) or \
+    if len(sol) > k or servidos != sorted(clientes) or not all(I.feasible(r) for r in sol) or \
             any(sum(I.dem[c] for c in r) > cap for r in sol):
-        return routes                                  # defensa: el núcleo debe devolver una solución válida
+        return respaldo("solucion-nativa-invalida")
+    I.native_used = True
     return sol
 
 
@@ -362,8 +382,13 @@ def _rutear_por_unidad(I: Inst, clientes, caps, starts, seconds, seed):
                 continue
             capg = max(caps[v] for v in vs)
             Ig = Inst(t, I.dem, [max(0, x - d) for x in I.e], [x - d for x in I.l], I.s, capg, I.H - d)
+            Ig.deadline = I.deadline
             sol = _senda_tw(Ig, cl, [routes[v] for v in vs if routes[v]], len(vs), capg,
                             max(0.05, segundos * len(cl) / max(1, len(clientes))), seed)
+            if getattr(Ig, "native_used", False):
+                I.native_used = True
+            elif getattr(Ig, "fallback", None):
+                I.fallback = Ig.fallback
             sol = sorted([r[:] for r in sol if r], key=lambda r: -dem(r))
             orden = sorted(vs, key=lambda v: -caps[v])
             for v in vs:
@@ -439,6 +464,9 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
     depart, ret = min(salidas), float(sch["return_min"]) + float(extra_min)
     if ret <= max(salidas):
         raise ValueError("La jornada debe terminar después de la salida del CEDIS")
+    limite_total = float(req.get("max_wall_sec", max(budget * er.PERFILES[perfil]["reloj"], budget + 30.0)))
+    deadline = min(started + limite_total, req.get("_deadline", float("inf")))
+    budget = min(budget, max(0, deadline - started))
     por_unidad = len(set(salidas)) > 1
     starts = [int(round((m - depart) * 60)) for m in salidas]
     speed = max(1.0, float(sch["speed_kmh"])) / 3.6
@@ -474,9 +502,14 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
         e[c] = max(0, e[c])
         l[c] = min(H, l[c])
         s[c] = int(round(60 * float(svc[c] if svc[c] is not None else sch["service_min"])))
-    t = [[int(round(float(matrix[a][b]) / speed)) for b in range(n)] for a in range(n)]
+    travel = req.get("matrix_sec")
+    t = ([[int(round(x)) for x in row] for row in travel] if travel is not None else
+         [[int(round(float(m) / speed)) for m in row] for row in matrix])
     I = Inst(t, dem, e, l, s, cap, H)
 
+    I.deadline = min(started + budget * FRACCION_RUTEO, deadline)
+    from plan_fisico import PlanFisico
+    plan = PlanFisico(req, er, I, fleet, sources, starts, variant, perfil, deadline)
     sin_asignar = {}
 
     def marca(c, codigo, motivo):
@@ -486,7 +519,7 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
     clientes = []
     for c in range(1, n):
         llegada = t[0][c]
-        if dem[c] > cap:
+        if not plan.eligible[c]:
             marca(c, "no-cabe", "La carga de esta entrega no cabe en ninguna unidad disponible.")
         elif l[c] < e[c] or max(e[c], llegada) > l[c]:
             w = tws[c]
@@ -496,6 +529,8 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
         elif max(e[c], llegada) + s[c] + t[c][0] > H:
             marca(c, "fuera-de-jornada", f"La unidad no alcanzaría a volver al CEDIS antes de las {hhmm(ret)}.")
         else:
+            # El escalar sólo sirve para proponer rutas, nunca para descartar un pedido.
+            dem[c] = min(dem[c], cap)
             clientes.append(c)
 
     costo = lambda rs: sum(t[a][b] for r in rs for a, b in zip([0, *r], [*r, 0]))
@@ -527,37 +562,22 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
                 _, pos = max(ahorro)
                 pend.append(r.pop(pos))
         pend = _reinsertar(I, routes, [caps[v] for v in asign], pend)
+    by_vehicle, pend = plan.assign(routes, asign, pend, clientes)
     if solo_ruteo:
-        return len(pend) + len(sin_asignar), [r[:] for r in routes]
+        return len(pend) + len(sin_asignar), [r[:] for r in by_vehicle if r]
     for c in pend:
-        w = tws[c]
-        marca(c, "sin-unidad-en-ventana",
-              "Con las unidades y capacidades disponibles no hay ruta que llegue dentro de su ventana"
-              + (f" ({hhmm(w[0])}–{hhmm(w[1])})." if w else "."))
+        marca(c, "sin-unidad-en-ventana", "No se encontró una unidad con capacidad y horario compatibles.")
 
-    # acomodo 3D por ruta con la unidad asignada; si una ruta no cabe, se relaja el orden de descarga (informado) y,
-    # si aun así no cabe, se quitan las últimas entregas hasta que quepa.
-    limite_total = float(req.get("max_wall_sec", max(budget * er.PERFILES[perfil]["reloj"], budget + 30.0)))
-    dl_empaque = started + limite_total * 0.75
-    cache: dict = {}
-    reports, relajadas, out_routes, accesos = [], [], [], []
-    for i, (r, v) in enumerate(zip(routes, asign)):
-        src = sources[v]
-        items_idx = er._items_by_customer(src)
-        rep = er._pack_route(src, r, i, items_idx, variant, cache, deadline=dl_empaque, perfil=perfil)
-        if rep.get("status") != "heuristic-feasible" and er._sin_lifo(variant) != variant:
-            rel = er._pack_route(src, r, i, items_idx, variant, cache, perfil=perfil, relajar=True)
-            if rel.get("status") == "heuristic-feasible":
-                rep = rel
-                relajadas.append(i)
-        while rep.get("status") != "heuristic-feasible" and len(r) > 1:
-            c = r.pop()
-            marca(c, "sin-cupo-3d", "La entrega no cupo en el acomodo 3D de la unidad de su ruta.")
-            rep = er._pack_route(src, r, i, items_idx, er._sin_lifo(variant), cache, perfil=perfil)
-            if rep.get("status") == "heuristic-feasible" and i not in relajadas and er._sin_lifo(variant) != variant:
-                relajadas.append(i)
-        reports.append(rep)
-    feasible = all(rep.get("status") == "heuristic-feasible" for rep in reports)
+    packed_at = time.perf_counter()
+    asign, routes, reports, pendientes_3d = plan.load(by_vehicle)
+    for c in pendientes_3d:
+        if time.perf_counter() >= deadline:
+            marca(c, "tiempo-agotado", "Terminó el tiempo de búsqueda sin verificar el acomodo.")
+        else:
+            marca(c, "sin-cupo-3d", "No se encontró un acomodo 3D verificado con las unidades disponibles.")
+    relajadas = [i for i, rep in enumerate(reports) if not rep.get("lifo_respetado", True)]
+    feasible = bool(routes) and all(rep.get("status") == "heuristic-feasible" for rep in reports)
+    out_routes, accesos = [], []
     for i, (r, v, rep) in enumerate(zip(routes, asign, reports)):
         puertas = fleet[v].get("doors") or ["rear"]
         acc = er._evaluar_acceso(r, rep.get("placements") or [], puertas) if rep.get("status") == "heuristic-feasible" else None
@@ -567,7 +587,7 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
             w = tws[st["node"]]
             st["ventana"] = [float(w[0]), float(w[1])] if w else None
         out_routes.append({
-            "vehicle_index": int(v), "acceso": acc, "packing_feasible": rep.get("status") == "heuristic-feasible",
+            "vehicle_index": int(v), "packer": rep.get("packer"), "acceso": acc, "packing_feasible": rep.get("status") == "heuristic-feasible",
             "operational_feasible": acc["factible"] if acc else None, "sequence": [int(c) for c in r],
             "distance_m": round(er._route_distance_m(matrix, r), 1),
             "packages": [p for c in r for p in paq.get(c, [])], "loading_status": rep.get("status"),
@@ -584,8 +604,7 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
     sugerencias = []
     if faltan:
         advertencias.append({"codigo": "guias-no-entregables", "nodos": [x["node"] for x in faltan],
-                             "mensaje": f"{len(faltan)} entrega(s) no se pueden hacer en esta operación con las unidades "
-                                        "y ventanas actuales."})
+                             "mensaje": f"{len(faltan)} entrega(s) pendientes de asignación."})
         sugerencias = [{"codigo": "agregar-unidad", "texto": "Agregar una unidad a la optimización y volver a optimizar."},
                        {"codigo": "siguiente-operacion",
                         "texto": "Dejarlas pendientes para el día siguiente o la siguiente operación."}]
@@ -599,13 +618,17 @@ def solve_tw(req: dict, er, extra_min: float = 0.0, solo_ruteo: bool = False):
         "vehicles": len(out_routes),
         "total_distance_m": round(sum(r["distance_m"] for r in out_routes), 1),
         "routes": out_routes,
-        "metrics": {"runtime_sec": round(time.perf_counter() - started, 2), "variant": variant, "nucleo": NUCLEO,
+        "metrics": {"native_used": getattr(I, "native_used", False),
+                    "respaldo": getattr(I, "fallback", None) if not getattr(I, "native_used", False) else None,
+                    "runtime_sec": round(time.perf_counter() - started, 3), "variant": variant, "nucleo": NUCLEO,
+                    "routing_sec": round(packed_at - started, 4), "packing_sec": round(time.perf_counter() - packed_at, 4),
+                    "reparacion_3d": plan.counts,
                     "ventanas": sum(1 for w in tws[1:n] if w), "unidades_usadas": len(out_routes),
                     "unidades_disponibles": k, "manejo_construccion_min": round(t_construccion / 60, 1),
                     "manejo_optimizado_min": round(t_nucleo / 60, 1), "jornada": {"salida": hhmm(depart), "salidas": [hhmm(m) for m in salidas], "cierre": hhmm(ret),
                                                            "velocidad_kmh": float(sch["speed_kmh"])},
                     "acceso": er._resumen_acceso([a for a in accesos if a], ["rear"])},
-        "engine": {"version": er.ENGINE_VERSION, "perfil": perfil, "core": er.CORE_SHA,
+        "engine": {"version": er.ENGINE_VERSION, "perfil": perfil, "core": er.huella("LATTIMEX_TW"),
                    "packer": "p3l+h4" if er.h4_packer.AVAILABLE else "p3l", "router": NUCLEO},
         "solution_status": "feasible" if feasible else "heuristic-unresolved",
     }

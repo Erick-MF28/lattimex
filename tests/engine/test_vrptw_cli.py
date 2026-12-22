@@ -66,6 +66,7 @@ class VrptwCli(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         res = json.loads(out.stdout.strip().splitlines()[-1])
         self.assertTrue(res["verified"])
+        self.assertIsInstance(res["budget_exceeded"], bool)
         self.assertLessEqual(res["vehicles"], 15)
 
 

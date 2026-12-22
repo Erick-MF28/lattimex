@@ -135,8 +135,9 @@ def validate_solve(payload: dict) -> dict:
                     for p in points]
     n = len(clean_points)
     fleet = payload.get("fleet")
-    if not isinstance(fleet, list) or not 1 <= len(fleet) <= min(64, n - 1):
-        raise ValueError("fleet: lista de 1..64 unidades, sin exceder destinos")
+    if not isinstance(fleet, list) or not 1 <= len(fleet) <= 64 or (
+            len(fleet) >= n and str(payload.get("fleet_mode", "exact")).lower() != "up_to"):
+        raise ValueError("fleet: lista de 1..64 unidades, sin exceder destinos en modo exact")
     clean_fleet = [validate_vehicle(v) for v in fleet]
     packages = payload.get("packages")
     if not isinstance(packages, list) or not 1 <= len(packages) <= 20_000:
@@ -169,6 +170,20 @@ def validate_solve(payload: dict) -> dict:
     if fleet_mode not in ("exact", "up_to"):
         raise ValueError("fleet_mode debe ser 'exact' o 'up_to'")
     # Comercial Planner v2.0: ventana de entrega por destino (minutos del día) y servicio por destino.
+    strict_lifo = payload.get("strict_lifo", False)
+    if not isinstance(strict_lifo, bool):
+        raise ValueError("strict_lifo debe ser booleano")
+    matrix_sec = payload.get("matrix_sec")
+    if matrix_sec is not None:
+        if not isinstance(matrix_sec, list) or len(matrix_sec) != n or any(
+                not isinstance(row, list) or len(row) != n for row in matrix_sec):
+            raise ValueError("matrix_sec debe tener una fila y una columna por punto")
+        matrix_sec = [[finite_number(x, maximum=86400, field="matrix_sec") for x in row] for row in matrix_sec]
+        if any(row[i] != 0 for i, row in enumerate(matrix_sec)):
+            raise ValueError("matrix_sec debe tener diagonal cero")
+    seed = payload.get("seed", 20260726)
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 2147483647:
+        raise ValueError("seed debe ser un entero entre 0 y 2147483647")
     tw_raw, sv_raw = payload.get("time_windows"), payload.get("service_min")
     time_windows = None
     if tw_raw is not None:
@@ -202,7 +217,8 @@ def validate_solve(payload: dict) -> dict:
         "constraints": {k: bool(constraints.get(k, k == "support")) for k in ("support", "fragility", "lifo")},  # soporte por omisión: gravedad
         "budget_sec": finite_number(payload.get("budget_sec", 15), minimum=1, maximum=MAX_BUDGET_SEC,
                                     field="budget_sec"),
-        "perfil": perfil, "fleet_mode": fleet_mode, "router": router,
+        "perfil": perfil, "fleet_mode": fleet_mode, "router": router, "strict_lifo": strict_lifo,
+        "matrix_sec": matrix_sec, "seed": seed,
         "time_windows": time_windows, "service_min": service, "schedule": schedule,
     }
 
@@ -231,7 +247,7 @@ class Engine:
 
     @staticmethod
     def _points_key(points: list) -> tuple:
-        return tuple((round(float(p["lat"]), 7), round(float(p["lng"]), 7)) for p in points)
+        return tuple((float(p["lat"]), float(p["lng"])) for p in points)
 
     def prepare(self, points: list) -> tuple:
         """Matriz y puntos ubicados; reutiliza la última si los puntos no cambiaron."""
@@ -286,18 +302,29 @@ class Engine:
     def _run(self, job_id: str, payload: dict) -> None:
         with self.busy:
             started = time.time()
+            tick = time.perf_counter()
             self._set(job_id, status="running", phase="map", progress=10, started=started)
             try:
                 matrix, snapped = self.prepare(payload.pop("points"))
+                prepared = time.perf_counter()
                 payload["matrix_m"] = matrix
                 self._set(job_id, phase="solver", progress=5)
                 result = self.runtime.solve(payload)
                 result["map_points"] = snapped
                 result["depot_distances_m"] = [round(float(v), 1) for v in matrix[0]]
-                for route in result.get("routes", []):
-                    seq = [0, *route.get("sequence", []), 0]
-                    route["legs_m"] = [round(float(matrix[a][b]), 1) for a, b in zip(seq, seq[1:])]
-                result["engine"] = {"name": ENGINE_VERSION, "core": self.runtime.CORE_SHA}
+                solved = time.perf_counter()
+                result["total_distance_m"] = self.maps.check_routes(snapped, matrix, result["routes"])
+                result.setdefault("engine", {}).update(name=ENGINE_VERSION, map_sha256=self.maps.graph_sha,
+                                                        directed=self.maps.directed)
+                if not self.maps.directed:
+                    if result.get("despachable"):
+                        result.update(despachable=False, estado_despacho="requiere-revision")
+                    result.setdefault("advertencias", []).append({
+                        "codigo": "mapa-anterior",
+                        "mensaje": "Mapa anterior sin sentidos de circulación. Reconstruya el mapa para aplicarlos."})
+                result.setdefault("metrics", {}).update(map_sec=round(prepared-tick, 4),
+                                                       post_route_sec=round(time.perf_counter()-solved, 4),
+                                                       total_sec=round(time.perf_counter()-tick, 4))
                 self._set(job_id, status="done", phase="solver", progress=100, result=result,
                           finished=time.time())
             except Exception as exc:                # noqa: BLE001
@@ -525,7 +552,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/engine/v1/jobs/"):
                 return self.send_json(self.engine.job(path.rsplit("/", 1)[1]))
             if path == "/api/engine/v1/me":
-                return self.send_json({"plan": "local", "limites": {"budget_sec": 60, "max_nodes": MAX_NODES},
+                return self.send_json({"plan": "local", "limites": {"budget_sec": MAX_BUDGET_SEC, "max_nodes": MAX_NODES},
                                        "funciones": ["routing", "packing3d"]})
             if path == "/api/sample-instances":
                 return self.send_json({"instances": []})
@@ -931,8 +958,8 @@ def serve(data_dir: Path, port: int = DEFAULT_PORT, map_name: str | None = None,
     Handler.data_dir = data_dir
     red = Handler.store.get_setting("red", {}) or {}
     Handler.hosts_red = tuple(red.get("hosts") or ()) if red.get("activa") else ()
-    Handler.network = RoadNetwork(graph)
     Handler.engine = Engine(graph)
+    Handler.network = Handler.engine.maps
     Handler.origins = tuple(o.rstrip("/") for o in origins)
     Handler.roads_path, Handler.map_meta = roads, {k: meta[k] for k in ("name", "nodes", "attribution")}
     Handler.map_meta["bbox"] = map_bbox(roads, meta)

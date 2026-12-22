@@ -4,6 +4,20 @@
    la importación los lee tal cual. Vocabulario: guía = shipment · operación = operation · unidad = vehicle ·
    operario = driver · corrida = run · jornada = shift · bitácora = audit log · hoja de carga = loading sheet. */
 I18N.add({
+'Uso de flota':'Fleet use','Todas las elegidas':'All selected vehicles','Hasta las elegidas':'Up to the selected vehicles',
+'Exigir orden de descarga':'Require unloading order','Plan verificado':'Verified plan','Plan parcial':'Partial plan',
+'Sin rutas':'No routes','Revisar antes de despachar':'Review before dispatch','Revisar descarga':'Review unloading',
+'asignadas ·':'assigned ·','verificadas ·':'verified ·','pendientes':'pending',
+'Movimientos máximos por parada ·':'Maximum moves per stop ·',
+'Hay más unidades que guías. Elija menos unidades o use Hasta las elegidas.':'More vehicles than shipments. Select fewer vehicles or choose Up to the selected vehicles.',
+'Revise el motivo de cada guía pendiente.':'Check the reason for each pending shipment.',
+'{} guía(s) pendientes de asignación':'{} shipment(s) awaiting assignment',
+'Falta verificar el acomodo de una ruta.':'A loading plan still needs verification.',
+'El plan requiere revisión. ¿Emitir la asignación sólo para las rutas mostradas?':'Review required. Issue the assignment for the displayed routes only?',
+'No se logró usar cada unidad solicitada con una ruta no vacía.':'Could not assign a non-empty route to every requested vehicle.',
+'Mapa anterior sin sentidos de circulación. Reconstruya el mapa para aplicarlos.':'Legacy map without one-way streets. Rebuild the map to apply them.',
+'No se encontró un acomodo 3D verificado con las unidades disponibles.':'No verified loading plan found for the available vehicles.',
+'No se encontró una unidad con capacidad y horario compatibles.':'No vehicle with compatible capacity and schedule found.',
 /* ---- arranque, acceso y contraseña */
 'Conectando con el motor local…':'Connecting to the local engine…',
 'Abra Comercial Planner desde su acceso en el escritorio o el menú Inicio; esa ventana arranca el motor y abre esta página.':'Open Comercial Planner from its desktop or Start menu shortcut; that window starts the engine and opens this page.',

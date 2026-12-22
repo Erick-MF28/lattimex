@@ -28,9 +28,8 @@ python -m lattimex build          # compila los 8 núcleos de esta tabla
   en orden: SENDA → SENDA2 → SENDA3 → SENDA5 → SENDA-TW.
 - Las instancias de CVRPLIB (`.vrp`) y de Solomon y Gehring-Homberger (`.txt`) se descargan de sus sitios
   públicos; el repositorio no las incluye. `--bks` imprime la brecha contra la mejor solución conocida.
-- El núcleo de ventanas comparte el bucle de SENDA5. La [guía 4](../paper/guia_senda_tw.pdf) describe un error
-  de restauración que se corrigió en SENDA-TW y que también está en el núcleo CVRP de SENDA5; su efecto en
-  CVRP aún no se mide.
+- Desde 2.0.13 SENDA5 corrige la restauración descrita para SENDA-TW en la [guía 4](../paper/guia_senda_tw.pdf). Primero se borran los índices de todas las rutas modificadas y después se reconstruyen. Las cifras publicadas corresponden a versiones anteriores.
+- En CVRP, `--reloj-completo` compensa la reserva interna del 20 % y deja margen al cierre. En TW se descuenta la preparación antes de entrar a C++. Revise el tiempo medido y `budget_exceeded` al comparar variantes.
 
 ## Acomodo 3D
 

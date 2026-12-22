@@ -1,4 +1,6 @@
-# Herramientas del implementador · Comercial Planner 2.0.12
+# Herramientas del implementador · Comercial Planner 2.0.13
+
+**Actualización a 2.0.13.** Vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
 
 El instalador sólo trae el Planner. Todo lo que configura el equipo (cuentas, plaza, CEDIS, mapa, correo, red, catálogo,
 imágenes) se hace con `implementador.exe` (en los Releases de GitHub) o con `python herramientas/implementador.py` desde
@@ -6,7 +8,7 @@ el repositorio. Guía paso a paso: [docs/GUIA_IMPLEMENTACION.md](../docs/GUIA_IM
 
 ## 0. Orden de una instalación
 
-1. Instale `ComercialPlanner-2.0.12-setup.exe` y ábralo una vez (crea la carpeta de datos). La pantalla dice «Este equipo todavía no está configurado».
+1. Instale `ComercialPlanner-2.0.13-setup.exe` y ábralo una vez (crea la carpeta de datos). La pantalla dice «Este equipo todavía no está configurado».
 2. `implementador inicial --usuario SU_USUARIO --nombre "Su nombre" [--correo ...]` → imprime una contraseña temporal. Entre al Planner con ella y cámbiela.
 3. Con el Planner abierto (todo lo siguiente entra con su sesión y queda en la bitácora a su nombre):
 

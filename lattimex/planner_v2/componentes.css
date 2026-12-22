@@ -454,3 +454,4 @@ button.ctx-i[aria-expanded="true"] svg{transform:rotate(180deg)}
 
 /* ventana de entrega (edición de implementación) */
 .st.tw{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+html[lang=en] .feed li.nuevo b::after{content:"NEW"}

@@ -69,3 +69,11 @@ New response fields:
 | `lifo_estricto` | `true` if every route respects the requested unloading order; `false` if any was relaxed. |
 | `advertencias` | List of warnings. `orden-de-descarga-relajado` tells which routes did not fit with the unloading order and were packed without it (the operator will have to move boxes when delivering). |
 | `routes[].lifo_respetado` | Already existed: `false` on each relaxed route. |
+
+## Dispatch contract in 2.0.13
+
+- `exact` requires one nonempty route per vehicle. `up_to` allows spare vehicles, including fleets larger than the stop count. The maximum is 64 vehicles. Set `strict_lifo: true` to require unloading order.
+- `time_windows` and `service_min` require one entry per point including the depot at index zero. A window limits service start in minutes since midnight. Use `null` for stops without windows. `schedule.vehicle_start_min` follows the order of `fleet`.
+- Optional `matrix_sec` accepts a square matrix of travel times in seconds in point order, with values between 0 and 86400 and a zero diagonal. Supply shortest travel times consistent with the graph. Times may be asymmetric. Meters always come from the map. The default uses `schedule.speed_kmh`. `seed` accepts integers from 0 through 2147483647.
+- Job status `done` means computation finished. Check `despachable` before automated dispatch. Possible values of `estado_despacho` are `listo`, `parcial`, `requiere-revision` and `sin-rutas`. A partial plan has `feasible=false`. Overtime, relaxed unloading order or blocked access require review.
+- `cobertura` counts stops received, assigned, verified and awaiting verification. `sin_asignar` explains omissions. `engine.directed` indicates one-way support. `engine.map_sha256` identifies the graph. See `metrics` for map, solver and path expansion timings.

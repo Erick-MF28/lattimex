@@ -46,6 +46,8 @@
   const hojaDe=(kind,a,r)=>a&&P.DOCS.find(d=>d.type===kind&&d.parent===a.folio&&d.route===r.id);
 
   async function emitir(btn){const RUN=P.RUN,prev=P.asigVigente();
+    if(RUN.routes.some(r=>!r.packing))return toast('Falta verificar el acomodo de una ruta.');
+    if(RUN.result.despachable===false&&!confirm('El plan requiere revisión. ¿Emitir la asignación sólo para las rutas mostradas?'))return;
     if(prev&&!CAMBIOS.size)return toast(`La asignación vigente es ${prev.folio}`);
     await P.ocupado(btn,async()=>{const filas=RUN.routes.map(r=>({route_no:r.id,vehicle_id:r.vehicle?r.vehicle.id:null,operator_id:opActual(r)?.id||null}));
       const sinOp=filas.filter(f=>!f.operator_id).length;
@@ -57,7 +59,7 @@
       CAMBIOS.clear();await P.recargar(true);P.CTX.a=a.folio;P.route();toast(`Asignación emitida · ${a.folio}${sinOp?` · ${sinOp} ruta(s) sin operario`:''}`);});}
 
   /* Hoja de carga o de descarga: una por ruta y asignación; volver a imprimir conserva el folio. */
-  async function hoja(kind,r,btn){const a=P.asigVigente();if(!a)return toast('Primero emita la asignación: las hojas cuelgan de su folio A');
+  async function hoja(kind,r,btn){if(!r.packing)return toast('Falta verificar el acomodo de una ruta.');const a=P.asigVigente();if(!a)return toast('Primero emita la asignación: las hojas cuelgan de su folio A');
     const v=r.vehicle,op=P.opDeRuta(r),G=P.OPE.guides,h=r.horario,R=rejilla(v?v.cargo:[300,170,170]),byDb=new Map(G.map(g=>[String(g.db),g]));
     await P.ocupado(btn,async()=>{let d=hojaDe(kind,a,r),nueva=false;
       if(!d){d=await P.nuevoDoc(kind,{parent:a.folio,run_id:P.RUN.doc.run_id,route_no:r.id,title:`${kind==='HC'?'Hoja de carga':'Hoja de descarga'} · R-${String(r.id).padStart(2,'0')}`,summary:{ruta:r.id,cajas:r.placements.length,entregas:r.stops.length}});nueva=true;}
@@ -91,7 +93,7 @@
     if(!r){$('#page').innerHTML=P.ctxLine('a')+P.vacio('La corrida no tiene rutas','Ninguna guía se pudo asignar a una unidad.','');return;}
     const v=r.vehicle,op=opActual(r);
     $('#page').innerHTML=P.ctxLine('a',cur&&puede?`<button class="btn ${aDoc&&!CAMBIOS.size?'':'primary'}" id="saveA" title="Confirma unidad y operario de cada ruta y emite el folio de asignación (A); las hojas cuelgan de él">${aDoc?(CAMBIOS.size?`Emitir ${CAMBIOS.size} cambio${CAMBIOS.size>1?'s':''} · folio A nuevo`:'Asignación emitida'):'Emitir asignación · folio A'}</button>`:'')+
-     `<div class="card" style="margin-bottom:var(--sp-4)"><div class="card-h"><h2>Asignación de la corrida</h2><span class="sp"></span><span class="muted" style="font-size:12px">La unidad la fija el optimizador; aquí se elige el operario de cada ruta.</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ruta</th><th class="r">Entregas</th><th class="r">Recorrido</th><th>Unidad (del optimizador)</th><th>Operario</th><th class="r">Ocupación</th><th>Hojas</th></tr></thead><tbody>
+     `${RUN.result.despachable===false?'<div class="note warn-note">Revisar antes de despachar</div>':''}<div class="card" style="margin-bottom:var(--sp-4)"><div class="card-h"><h2>Asignación de la corrida</h2><span class="sp"></span><span class="muted" style="font-size:12px">La unidad la fija el optimizador; aquí se elige el operario de cada ruta.</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ruta</th><th class="r">Entregas</th><th class="r">Recorrido</th><th>Unidad (del optimizador)</th><th>Operario</th><th class="r">Ocupación</th><th>Hojas</th></tr></thead><tbody>
       ${R.map(x=>{const ox=opActual(x),chg=CAMBIOS.has(x.id);
         return `<tr class="click" data-r="${x.id}" aria-selected="${x.id===r.id}"><td>${rid(x.id)}</td><td class="r num">${x.stops.length}</td><td class="r num">${fmt.km(x.km)} km</td>
         <td><span class="fixed">${P.unidad(x.vehicle)}</span></td>

@@ -17,7 +17,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const checks = [];
 const check = (nombre, ok, detalle = "") => { checks.push({ nombre, ok: !!ok, detalle }); console.log(`${ok ? "ok  " : "FALLA"} ${nombre}${detalle ? " · " + detalle : ""}`); };
 
-const srv = spawn(PY, [path.join(RAIZ, "tests", "ui", "servidor_prueba.py")], { cwd: RAIZ });
+const srv = spawn(PY, [path.join(RAIZ, "tests", "ui", "servidor_prueba.py")], { cwd: RAIZ, env: { ...process.env, PYTHONUTF8: "1" } });
+srv.stderr.on('data', data => process.stderr.write(data));
 let srvDir = null;
 const port = await new Promise((res, rej) => {
   let buf = ""; const t = setTimeout(() => rej(new Error("el servidor no arrancó")), 120000);
@@ -53,7 +54,10 @@ try {
     if (!local) externas.push(u.slice(0, 80));
     send(local ? "Fetch.continueRequest" : "Fetch.failRequest", local ? { requestId: d.params.requestId } : { requestId: d.params.requestId, errorReason: "BlockedByClient" }); } });
   await send("Page.navigate", { url: `http://127.0.0.1:${port}/?lang=es` }  /* la prueba busca textos en español: fija el idioma */);
-  await hasta("document.querySelector('#lu')", 30000);
+  if (!await hasta("document.querySelector('#lu')", 30000)) {
+    await shot('acceso.png');
+    throw new Error('Falta el formulario de acceso: '+await ev('return document.body.innerText.slice(0,300)')+' '+consola.slice(0,4));
+  }
   await ev(`document.querySelector('#lu').value='ui.prueba';document.querySelector('#lp').value='clave-de-prueba-2026';document.querySelector('#lf').requestSubmit();`);
   check("inicio de sesión", await hasta("window.P&&P.D&&P.D.user", 30000));
 
@@ -89,6 +93,7 @@ try {
   check("doble clic en Optimizar lanza una sola optimización", solves.length === 1, `${solves.length} solicitudes`);
   check("doble clic guarda una sola corrida", ll.filter((x) => x.u.endsWith("/api/planning-runs")).length === 1);
   const pl = JSON.parse(solves[0].b);
+  check("viajan las opciones de flota y descarga", pl.fleet_mode === "exact" && pl.strict_lifo === false);
   check("viajan al motor todas las guías y paquetes", pl.points.length === prep.guias + 1 && pl.packages.length === prep.paquetes, `${pl.packages.length}/${prep.paquetes}`);
   check("«no apilable», «frágil» y «vertical» llegan al motor", pl.packages.some((p) => p.stackable === false) && pl.packages.some((p) => p.fragile) && pl.packages.some((p) => p.keep_upright));
   check("el servicio por guía llega al motor aunque no haya ventanas", Array.isArray(pl.service_min) && pl.service_min.includes(30), JSON.stringify(pl.service_min));
@@ -98,6 +103,7 @@ try {
     sin:(R.sin_asignar||[]).length,items:document.querySelectorAll('#side .ritem').length,
     txt:[...document.querySelectorAll('#side .ritem')].map(li=>+(li.textContent.match(/(\\d+) entregas/)||[])[1]),
     motor:R.routes.map(r=>r.sequence.length)}`);
+  check("el resumen de despacho coincide con el motor",await ev("return !!document.querySelector('#side [role=status]') && P.RUN.result.cobertura.recibidas===P.OPE.guides.length"));
   check("la lista muestra una fila por ruta", vista.items === vista.rutas, `${vista.items} filas / ${vista.rutas} rutas`);
   check("entregas mostradas = entregas del resultado", JSON.stringify(vista.txt) === JSON.stringify(vista.motor), `${vista.txt} vs ${vista.motor}`);
   check("todas las guías quedan en ruta o como no entregables", vista.entregas + vista.sin === prep.guias);

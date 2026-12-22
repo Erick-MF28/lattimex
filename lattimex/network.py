@@ -4,6 +4,7 @@ por caminos mínimos y la geometría de cada ruta. Sin servicios externos."""
 from __future__ import annotations
 
 import heapq
+import hashlib
 import math
 import pickle
 import threading
@@ -29,10 +30,14 @@ class RoadNetwork:
         self.graph_path = graph_path
         with graph_path.open("rb") as handle:
             self.graph: nx.Graph = pickle.load(handle)
-        if self.graph.is_directed() or self.graph.is_multigraph():
-            raise ValueError("El servidor espera el grafo simple no dirigido G_qro_urban")
-        if not nx.is_connected(self.graph):
-            raise ValueError("El grafo vial debe ser conexo")
+        if not self.graph or self.graph.is_multigraph():
+            raise ValueError("Se requiere un mapa vial simple con nodos")
+        self.directed = self.graph.is_directed()
+        with graph_path.open("rb") as fh:
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: fh.read(1048576), b""):
+                digest.update(chunk)
+        self.graph_sha = digest.hexdigest()
         self.nodes = list(self.graph.nodes())
         self.coords = np.asarray([[float(node[0]), float(node[1])] for node in self.nodes], dtype=np.float64)
         self.node_to_index = {node: index for index, node in enumerate(self.nodes)}
@@ -60,7 +65,8 @@ class RoadNetwork:
             ia, ib = indice[a], indice[b]
             w = float(datos.get("weight", 0.0))
             filas.append(ia); columnas.append(ib); pesos.append(w)
-            filas.append(ib); columnas.append(ia); pesos.append(w)
+            if not self.directed:
+                filas.append(ib); columnas.append(ia); pesos.append(w)
         n = len(self.nodes)
         self._csr = csr_matrix((np.asarray(pesos, dtype=np.float64),
                                 (np.asarray(filas), np.asarray(columnas))), shape=(n, n))
@@ -68,7 +74,7 @@ class RoadNetwork:
 
     def metadata(self) -> dict[str, Any]:
         return {
-            "ready": True,
+            "ready": True, "directed": self.directed, "sha256": self.graph_sha,
             "graph": self.graph_path.name,
             "graph_path": str(self.graph_path),
             "crs": GRAPH_CRS,
@@ -153,11 +159,14 @@ class RoadNetwork:
         bloque = 24                       # limita la memoria: 24 x nodos x 8 bytes
         for inicio in range(0, len(idx_unicos), bloque):
             fuentes = idx_unicos[inicio:inicio + bloque]
-            distancias = dijkstra(csr, directed=False, indices=fuentes)
+            distancias = dijkstra(csr, directed=self.directed, indices=fuentes)
             for k, fuente in enumerate(fuentes):
                 fila = distancias[k][idx_destinos]
                 if not np.isfinite(fila).all():
-                    return None           # algo inalcanzable: usar la ruta clasica
+                    a = inicio + k
+                    b = int(np.flatnonzero(~np.isfinite(fila))[0])
+                    raise ValueError(f"Sin conexión vial dirigida del punto {snapped_nodes.index(unicos[a])+1} "
+                                     f"al {b+1}. Revise el regreso al CEDIS y amplíe el mapa.")
                 filas[unicos[inicio + k]] = [round(float(v), 3) for v in fila]
         return [filas[nodo] for nodo in snapped_nodes]
 
@@ -166,7 +175,7 @@ class RoadNetwork:
             raise ValueError(f"Se requieren entre 2 y {MAX_TERMINALS} terminales")
         snapped_nodes, snapped_points = self.snap_points(points)
 
-        clave = hash(tuple(snapped_nodes))
+        clave = tuple(snapped_nodes)
         if clave in self._cierre_cache:               # misma instancia: instantaneo
             matrix = self._cierre_cache[clave]
         else:
@@ -191,11 +200,37 @@ class RoadNetwork:
             "metric": "network_shortest_path_m",
         }
 
+    def prepare(self, points):
+        closure = self.metric_closure(points)
+        return closure["matrix"], closure["snapped_points"]
+
+    def check_routes(self, snapped_points, matrix, routes):
+        """Expandir cada arco seleccionado y comprobarlo contra la clausura, incluido el retorno."""
+        nodes, _ = self.snap_points(snapped_points)
+        ids = [self.node_to_index[n] for n in nodes]
+        total = 0.0
+        for route in routes:
+            seq = [0, *route["sequence"], 0]
+            legs = []
+            for a, b in zip(seq, seq[1:]):
+                path = self.shortest_path(ids[a], ids[b])
+                meters = sum(self.graph[u][v]["weight"] for u, v in zip(path, path[1:]))
+                if abs(meters - matrix[a][b]) > 0.001:
+                    raise ValueError(f"La ruta vial no coincide con la matriz en el tramo {a} a {b}")
+                legs.append(round(meters, 1))
+            route["legs_m"] = legs
+            route["distance_m"] = round(sum(matrix[a][b] for a,b in zip(seq, seq[1:])), 1)
+            total += route["distance_m"]
+        return round(total, 1)
+
     @lru_cache(maxsize=4096)
     def shortest_path(self, source_index: int, target_index: int) -> tuple[tuple[float, float], ...]:
         source, target = self.nodes[source_index], self.nodes[target_index]
         with self._path_lock:
-            path = nx.shortest_path(self.graph, source=source, target=target, weight="weight")
+            try:
+                path = nx.shortest_path(self.graph, source=source, target=target, weight="weight")
+            except nx.NetworkXNoPath as exc:
+                raise ValueError("No hay camino en el sentido solicitado.") from exc
         return tuple(path)
 
     def route_geometries(self, snapped_points: list[dict[str, Any]], routes: list[list[int]]) -> dict[str, Any]:

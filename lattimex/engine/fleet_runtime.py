@@ -27,7 +27,7 @@ def _insertion(matrix, route, node):
     return min(positions)
 
 
-def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, deadline):
+def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, deadline, exact=True):
     """Bounded backtracking, most constrained customers first; exact used fleet."""
     k = len(caps)
     order = sorted(nodes, key=lambda n: (len(eligible[n]),
@@ -37,18 +37,12 @@ def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, de
     routes = [[] for _ in caps]; loads = [0.] * k; masses = [0.] * k
     states = 0
 
-    def search(pos):
-        nonlocal states
-        states += 1
-        if states > ASSIGNMENT_STATES or time.perf_counter() > deadline:
-            return False
-        if pos == len(order):
-            return all(routes)
+    def choices(pos):
         node = order[pos]
         empty = sum(not route for route in routes)
         options = []
         for i in eligible[node]:
-            if len(order) - pos == empty and routes[i]:
+            if exact and len(order) - pos == empty and routes[i]:
                 continue
             if loads[i] + volumes[node] > caps[i] + 1e-6 or masses[i] + weights[node] > limits[i] + 1e-6:
                 continue
@@ -57,14 +51,34 @@ def _assign(matrix, nodes, eligible, volumes, weights, caps, limits, attempt, de
             # Different complete candidates, all under physical limits.
             key = ((pressure, delta) if attempt % 2 else (delta, pressure))
             options.append((key, (i + attempt) % k, i, at))
-        for _, _, i, at in sorted(options):
-            routes[i].insert(at, node); loads[i] += volumes[node]; masses[i] += weights[node]
-            if search(pos + 1):
-                return True
-            routes[i].pop(at); loads[i] -= volumes[node]; masses[i] -= weights[node]
-        return False
+        return iter(sorted(options))
 
-    return ([list(r) for r in routes] if search(0) else None), states
+    # Pila explícita para hasta 999 destinos sin depender del límite de recursión.
+    stack, moves = [choices(0)], []
+    while stack and states < ASSIGNMENT_STATES and time.perf_counter() < deadline:
+        option = next(stack[-1], None)
+        if option is None:
+            stack.pop()
+            if moves:
+                i, at = moves.pop()
+                node = routes[i].pop(at)
+                loads[i] -= volumes[node]
+                masses[i] -= weights[node]
+            continue
+        _, _, i, at = option
+        states += 1
+        node = order[len(moves)]
+        routes[i].insert(at, node)
+        loads[i] += volumes[node]
+        masses[i] += weights[node]
+        moves.append((i, at))
+        if len(moves) == len(order):
+            if not exact or all(routes):
+                return routes, states
+            stack.append(iter(()))
+        else:
+            stack.append(choices(len(moves)))
+    return None, states
 
 
 def solve_fleet(req, er):
@@ -72,6 +86,8 @@ def solve_fleet(req, er):
     fleet = req['fleet']; matrix = req['matrix_m']; k = len(fleet)
     budget = float(req.get('budget_sec', 10)); profile = req.get('perfil', 'fast')
     deadline = started + max(budget * er.PERFILES.get(profile, er.PERFILES['fast'])['reloj'], budget + 30)
+    exact = req.get("fleet_mode", "exact") == "exact"
+    deadline = min(deadline, req.get("_deadline", deadline))
     assignment_deadline = min(deadline, started + max(1., budget * .25))
     variant = er._variant(req.get('constraints') or {})
     sources = [er._normalized_source(dict(req, vehicle=v), 1) for v in fleet]
@@ -86,7 +102,9 @@ def solve_fleet(req, er):
     weights = {n: sum(float(p.get('weight_kg', 0)) for p in packages[n]) for n in nodes}
     eligible = {n: [i for i, v in enumerate(fleet) if volumes[n] <= caps[i] + 1e-6 and
         weights[n] <= limits[i] + 1e-6 and all(_fits(p, v) for p in packages[n])] for n in nodes}
-    cache = {}; counters = {'assignment_states': 0, 'assignment_candidates': 0, 'repair_candidates': 0}
+    cores = {}
+    cache = {}
+    counters = {'assignment_states': 0, 'assignment_candidates': 0, 'repair_candidates': 0}
 
     def capacity_ok(route, i):
         return bool(route and all(i in eligible[n] for n in route) and
@@ -101,13 +119,13 @@ def solve_fleet(req, er):
 
     best = None
     assignments = set()
-    if len(nodes) >= k and all(eligible.values()) and sum(volumes.values()) <= sum(caps)+1e-6 \
+    if (not exact or len(nodes) >= k) and all(eligible.values()) and sum(volumes.values()) <= sum(caps)+1e-6 \
             and sum(weights.values()) <= sum(limits)+1e-6:
         for attempt in range(ASSIGNMENT_STARTS):
             if time.perf_counter() > deadline:
                 break
             routes, states = _assign(matrix, nodes, eligible, volumes, weights, caps, limits,
-                                     attempt, assignment_deadline)
+                                     attempt, assignment_deadline, exact=exact or (attempt > 0 and len(nodes) >= k))
             counters['assignment_states'] += states
             if routes is None:
                 continue
@@ -115,6 +133,19 @@ def solve_fleet(req, er):
             if signature in assignments:
                 continue
             assignments.add(signature); counters['assignment_candidates'] += 1
+            if not all(routes):
+                # Las rutas vacías son unidades de reserva. Omitirlas sólo si el plan ya verifica.
+                active = [i for i, r in enumerate(routes) if r]
+                if not all(pack(routes[i], i)['status'] == 'heuristic-feasible' for i in active):
+                    continue
+                reduced = dict(req, fleet=[fleet[i] for i in active], fleet_count=len(active), fleet_mode='exact',
+                               _deadline=deadline)
+                result = solve_fleet(reduced, er)
+                if result['feasible']:
+                    for r in result['routes']:
+                        r['vehicle_index'] = active[r['vehicle_index']]
+                    return result
+                continue
             reports = [pack(r, i) for i, r in enumerate(routes)]
             candidate = (key(routes, reports), routes, reports)
             if best is None or candidate[0] < best[0]:
@@ -175,9 +206,11 @@ def solve_fleet(req, er):
             indexes = [0] + route
             local_matrix = [[matrix[a][b] for b in indexes] for a in indexes]
             local_demands = {j: volumes[n] for j, n in enumerate(indexes) if j}
+            core = er._elegir_nucleo(req.get('router'), len(route), 1)
+            cores[core] = er.huella("LATTIMEX_CORE") if core == 'senda' else er.CORE_SHA
             candidate = er._solve_routing(local_matrix, local_demands, caps[i], len(indexes),
                 int(req.get('seed', 20260726)) + i, remaining / (k - i),
-                warm=[list(range(1, len(indexes)))], fleet_hint=1)
+                warm=[list(range(1, len(indexes)))], fleet_hint=1, router=req.get('router'))
             if len(candidate) != 1 or sorted(candidate[0]) != list(range(1, len(indexes))):
                 continue
             sequence = [indexes[j] for j in candidate[0]]
@@ -191,7 +224,7 @@ def solve_fleet(req, er):
 
     # Último recurso, informado: sin orden de descarga sólo en las rutas que no caben con él.
     relaxed = []
-    if routes and er._sin_lifo(variant) != variant:
+    if routes and not req.get('strict_lifo') and er._sin_lifo(variant) != variant:
         for i, route in enumerate(routes):
             if reports[i]['status'] != 'heuristic-feasible':
                 report = er._pack_route(sources[i], route, i, items, variant, cache, perfil=profile, relajar=True)
@@ -219,7 +252,7 @@ def solve_fleet(req, er):
         out_routes.append({'vehicle_index': i, 'sequence': route,
             'distance_m': round(er._route_distance_m(matrix, route), 1),
             'packages': [p['id'] for n in route for p in packages[n]],
-            'loading_status': report['status'], 'placements': report.get('placements'),
+            'loading_status': report['status'], 'packer': report.get('packer'), 'placements': report.get('placements'),
             'utilization': report.get('utilization'), 'acceso': accesses[i],
             'packing_feasible': report['status'] == 'heuristic-feasible',
             'operational_feasible': accesses[i]['factible'] if accesses[i] else None,
@@ -235,5 +268,6 @@ def solve_fleet(req, er):
         'vehicles': len(routes), 'total_distance_m': round(sum(r['distance_m'] for r in out_routes), 1),
         'routes': out_routes, 'metrics': {'runtime_sec': round(time.perf_counter()-started, 3),
             'fleet': counters, 'acceso_rescate': rescues},
-        'engine': {'version': er.ENGINE_VERSION, 'core': er.CORE_SHA, 'perfil': profile,
+        'engine': {'version': er.ENGINE_VERSION, 'cores': cores,
+                   'core': next(iter(cores.values())) if len(cores) == 1 else None, 'perfil': profile,
                    'router': 'senda-per-assigned-vehicle'}}

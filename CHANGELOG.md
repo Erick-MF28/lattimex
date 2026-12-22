@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.0.13 — diciembre de 2026
+
+- SENDA5 corrige la restauración de los índices de ruta y posición tras deshacer movimientos.
+- SENDA-TW2 comprueba la unidad asignada, la hora de salida, las ventanas y el acomodo 3D. Puede trasladar e intercambiar entregas antes de dejar una guía pendiente. Si falta la biblioteca de ventanas, la operación con ventanas avisa y se detiene.
+- El Planner distingue entre usar todas las unidades y disponer de ellas como máximo. Permite exigir el orden de descarga. Muestra cobertura, guías pendientes y estado de despacho.
+- Los mapas nuevos usan una red dirigida. El servidor comprueba los caminos elegidos y el retorno contra la matriz de distancias. Reconstruya los mapas anteriores a partir de OSM.
+- El resultado incluye la huella del mapa, el motor, los tiempos por etapa y la semilla. La API acepta una matriz opcional de segundos. La línea de comandos de CVRP añade `--reloj-completo`.
+
 ## 2.0.12 — diciembre de 2026
 
 **El Planner, en español o en inglés.** Todo lo que ve el usuario tiene versión en inglés; el código y el

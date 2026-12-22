@@ -118,11 +118,19 @@ def cmd_probe(args):
 def cmd_cvrp(args):
     """SENDA5 (o SENDA3, SENDA2, SENDA) solo sobre una instancia de CVRPLIB (docs/SENDA5.md)."""
     from . import cvrp  # noqa: PLC0415
+    import time
+    started = time.perf_counter()
     inst = cvrp.read_cvrplib(args.instance)
-    res = cvrp.solve(inst, time_sec=args.time, seed=args.seed, fleet=args.fleet, router=args.router, puro=args.puro)
+    seconds = args.time
+    if args.reloj_completo:
+        seconds = max(0.001, args.time - (time.perf_counter() - started) - 0.02) / cvrp.INTERNAL_SHARE
+    res = cvrp.solve(inst, time_sec=seconds, seed=args.seed, fleet=args.fleet, router=args.router, puro=args.puro)
+    res["time_sec"] = args.time
+    res["wall_sec"] = round(time.perf_counter() - started, 4)
     if args.sol and res["verified"]:
         cvrp.write_solution(args.sol, res)
     resumen = {k: res[k] for k in ("instance", "router", "fleet", "seed", "time_sec", "verified", "cost", "wall_sec")}
+    resumen.update(reloj_completo=args.reloj_completo, budget_exceeded=res["wall_sec"] > args.time)
     resumen["routes"] = len(res["routes"])
     if "core" in res:                       # qué algoritmo eligió el selector por tamaño
         resumen["core"] = res["core"]
@@ -138,7 +146,7 @@ def cmd_vrptw(args):
     res = vrptw.solve(vrptw.read_solomon(args.instance), time_sec=args.time, seed=args.seed)
     if args.sol and res["verified"]:
         vrptw.write_solution(args.sol, res)
-    resumen = {k: res[k] for k in ("instance", "core", "seed", "time_sec", "verified", "vehicles", "cost", "wall_sec")}
+    resumen = {k: res[k] for k in ("instance", "core", "seed", "time_sec", "verified", "vehicles", "cost", "wall_sec", "budget_exceeded")}
     if res["errors"]:
         resumen["errors"] = res["errors"]
     if args.bks:
@@ -234,6 +242,7 @@ def main(argv=None):
     cv.add_argument("--fleet", choices=["free", "fixed"], default="free", help="fixed: a lo sumo k rutas (-kNN)")
     cv.add_argument("--router", choices=["senda5", "senda3", "senda2", "senda"], default="senda5",
                     help="senda5 = núcleo actual; senda3 = 1.2.0; senda2 = 1.1.0; senda = 1.0.0")
+    cv.add_argument("--reloj-completo", action="store_true", help="usar el tiempo restante tras leer la instancia, con 20 ms de reserva")
     cv.add_argument("--puro", action="store_true",
                     help="senda5 o senda3 sin el selector por tamaño (bajo 125 nodos no pasa a senda2)")
     cv.add_argument("--sol", help="escribe la solución en formato CVRPLIB")

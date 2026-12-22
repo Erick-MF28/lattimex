@@ -4,7 +4,7 @@
   'use strict';
   const {$,$$,esc,fmt,ico,toast,hhmm,toMin,twTxt,rid,van}=P;
   const API=window.LtxApi;
-  let SEL=null,SELV=null,SELO=null,ESFUERZO='normal';const SALIDAS=new Map();
+  let SEL=null,SELV=null,SELO=null,ESFUERZO='normal',FLOTA='exact',ORDEN=false;const SALIDAS=new Map();
   /* 2.0.8: hora de salida de las rutas, elegida al seleccionar las unidades; por omisión, el inicio de la jornada. */
   /* 2.0.9: hora de salida de cada unidad (por omisión, el inicio de la jornada); la ruta de esa unidad parte a esa hora. */
   const salidaDe=id=>{const J=P.JORNADA,m=SALIDAS.get(id);return m==null||m<J.depart_min||m>=J.return_min?J.depart_min:m;};
@@ -26,6 +26,9 @@
     const hr=`type="time" step="300" min="${hhmm(J.depart_min)}" max="${hhmm(J.return_min-5)}"`;
     const d=P.drawer('Unidades para optimizar',`<div class="note" style="margin-bottom:var(--sp-3)">Jornada de los operarios ${hhmm(J.depart_min)}–${hhmm(J.return_min)}. Cada unidad sale a su hora; todas deben volver antes del fin de la jornada y, si no alcanza, se avisa cuánto se pasa cada ruta.</div>
        <div class="row" style="align-items:end;gap:var(--sp-2);margin-bottom:var(--sp-3)">${P.fld('pvS','Misma salida para todas',hr,hhmm(J.depart_min))}<button class="btn sm" type="button" id="pvAll">Aplicar a las elegidas</button></div>
+       <div class="row" style="margin-bottom:var(--sp-3);gap:var(--sp-3)">
+        <label class="field"><span class="lbl">Uso de flota</span><select id="pvModo"><option value="exact">Todas las elegidas</option><option value="up_to" ${FLOTA==='up_to'?'selected':''}>Hasta las elegidas</option></select></label>
+        <label><input id="pvOrden" type="checkbox" ${ORDEN?'checked':''}> Exigir orden de descarga</label></div>
        <div id="psum"></div><ul class="pick-l">${P.FLEET.map(v=>{const c=capOf(v);return `<li><label class="pick-3"><input type="checkbox" data-pv="${v.id}" ${sel.has(v.id)?'checked':''}>
        <span class="pick-t"><b>${esc(v.name)}</b><small class="num">${esc([v.brand,v.model].filter(Boolean).join(' '))}${v.plate?' · placa '+esc(v.plate):''} · caja ${v.cargo.map(x=>fmt.n(x)).join('×')} cm · ${fmt.n(c.m3,1)} m³ · ${fmt.n(v.kg)} kg · ${v.kml} km/L</small></span>
        <span class="pick-hr"><small>Salida</small><input type="time" ${hr} data-ps="${v.id}" value="${hhmm(salidaDe(v.id))}" aria-label="Hora de salida de ${esc(v.name)}"></span></label></li>`;}).join('')}</ul>`,
@@ -36,7 +39,7 @@
     d.q('#pvOk').onclick=()=>{const hs=[...d.w.querySelectorAll('[data-ps]')].map(x=>[+x.dataset.ps,toMin(x.value)]);
       const mal=hs.filter(([id,m])=>sel.has(id)&&!(m>=J.depart_min&&m<J.return_min));
       if(mal.length)return toast(`${P.FLEET.find(v=>v.id===mal[0][0])?.name||'La unidad'}: la salida debe quedar dentro de la jornada (${hhmm(J.depart_min)}–${hhmm(J.return_min)})`);
-      hs.forEach(([id,m])=>{if(m>=J.depart_min&&m<J.return_min)SALIDAS.set(id,m);});SELV=sel;d.close();done();};}
+      hs.forEach(([id,m])=>{if(m>=J.depart_min&&m<J.return_min)SALIDAS.set(id,m);});FLOTA=d.q('#pvModo').value;ORDEN=d.q('#pvOrden').checked;SELV=sel;d.close();done();};}
   function pickOps(done){const sel=new Set(selO());
     const sum=()=>{const os=P.OPS.filter(o=>sel.has(o.id)),day=os.reduce((a,o)=>a+o.day,0);
       return `<div class="pick-sum"><div class="kpi"><div class="lbl">Operarios</div><div class="v">${os.length}<small>de ${P.OPS.length}</small></div><div class="s">para ${selV().size} unidades elegidas</div></div>
@@ -66,11 +69,10 @@
     const payload={points:[{lat:O.depot.lat,lng:O.depot.lng},...G.map(g=>({lat:g.lat,lng:g.lng}))],
       fleet:F.map(v=>({cargo_cm:v.cargo,max_weight_kg:v.kg,max_volume_cm3:v.maxvol,doors:v.doors})),fleet_count:F.length,
       packages:G.flatMap((g,i)=>{let k=0;return g.pk.flatMap(p=>Array.from({length:p.qty},()=>({id:`${g.db}#${++k}`,node:i+1,dims_cm:p.dims,weight_kg:p.kg,fragile:p.fragile,stackable:p.stackable,keep_upright:p.upright})));}),
-      constraints:{support:true,fragility:G.some(g=>g.pk.some(p=>p.fragile)),lifo:false},
+      constraints:{support:true,fragility:G.some(g=>g.pk.some(p=>p.fragile)),lifo:ORDEN},strict_lifo:ORDEN,fleet_mode:FLOTA,
       budget_sec:Math.min(60,Math.max(5,Math.min(15,Math.ceil(G.length/25)))*(ESFUERZO==='mas'?2:1)),
       time_windows:conTW?[null,...G.map(g=>g.tw)]:null,service_min:[null,...G.map(g=>g.service??null)],schedule:{...P.JORNADA,route_start_min:Math.min(...F.map(v=>salidaDe(v.id))),vehicle_start_min:F.map(v=>salidaDe(v.id))}};
-    if(F.length>G.length){payload.fleet=payload.fleet.slice(0,G.length);payload.fleet_count=G.length;F.length=G.length;
-      payload.schedule.vehicle_start_min=payload.schedule.vehicle_start_min.slice(0,G.length);payload.schedule.route_start_min=Math.min(...payload.schedule.vehicle_start_min);}
+    if(FLOTA==='exact'&&F.length>G.length)return toast('Hay más unidades que guías. Elija menos unidades o use Hasta las elegidas.');
     const prog=$('#prog');prog.hidden=false;const paso=(t,p)=>{$('#progB').innerHTML=`<span class="st info">${t}</span><span class="bar ok" style="flex:1;max-width:320px"><i style="width:${p}%"></i></span><span class="muted" style="font-size:12px">${conTW?'Con ventanas de entrega: SENDA-TW':'Sin ventanas: SENDA5'} · acomodo P3L + H4 · ${payload.budget_sec} s de búsqueda</span>`;};
     await P.ocupado(btn,async()=>{paso('Preparando el mapa',5);
       if(!P.CTX.ope){const d=await P.nuevoDoc('OPE',{title:O.name,instance_id:O.id,summary:{guias:G.length}});P.CTX.ope=d.folio;P.DOCS.push(d);}
@@ -79,18 +81,18 @@
       const job=await API.post('/api/engine/v1/solve',payload);
       const res=await API.esperarTrabajo(job.id,j=>paso(j.phase==='map'?'Calculando distancias en la red vial':'Ruteo y acomodo 3D',j.phase==='map'?20:Math.min(95,30+(j.stages?.solver?.progress||0)*.65)));
       paso('Guardando la corrida',97);
-      let geo={geometries:[]};try{geo=await API.post('/api/network/paths',{points:res.map_points||snap.snapped_points,routes:res.routes.map(r=>[0,...r.sequence,0])});}catch(e){}
+      let geo={geometries:[]};if(res.routes.length)geo=await API.post('/api/network/paths',{points:res.map_points||snap.snapped_points,routes:res.routes.map(r=>[0,...r.sequence,0 ])});
       const ops=res.routes.map((r,i)=>OPS[i]?OPS[i].id:null);
-      res.ltx={node_guides:G.map(g=>g.db),fleet_ids:F.map(v=>v.id),operators:ops,geometry:geo.geometries,fuel_price:P.FUEL_PRICE,fuel_prices:P.PRECIOS,jornada:payload.schedule,service_min:payload.service_min,esfuerzo:ESFUERZO};
+      res.ltx={node_guides:G.map(g=>g.db),fleet_ids:F.map(v=>v.id),operators:ops,geometry:geo.geometries,fuel_price:P.FUEL_PRICE,fuel_prices:P.PRECIOS,jornada:payload.schedule,service_min:payload.service_min,esfuerzo:ESFUERZO,fleet_mode:FLOTA,strict_lifo:ORDEN};
       const km=res.total_distance_m/1000,costo=res.routes.reduce((a,r,i)=>{const v=F[r.vehicle_index??i]||F[0],k=r.distance_m/1000,op=OPS[i],h=P.horasRuta({horario:r.horario,km:k,servicios:r.sequence.map(c=>payload.service_min[c])},r.legs_m,payload.schedule);
         return a+k/v.kml*P.precioDe(v)+k*v.maintenance+v.insurance/365+v.depreciation/30+(op?op.hour*h:0);},0);
       const {document:opt}=await API.post('/api/planning-runs',{instance_id:O.id,revision:O.revision,name:`${O.name} · ${new Date().toLocaleString((window.I18N?I18N.loc:'es-MX'))}`,result:res,
         opt:{parent,title:O.name,previous:prev?.folio??null,
-        summary:{rutas:res.routes.length,km:Math.round(km*10)/10,costo:Math.round(costo*100)/100,entregas:G.length-(res.sin_asignar||[]).length,no_entregables:(res.sin_asignar||[]).length,
+        summary:{rutas:res.routes.length,km:Math.round(km*10)/10,costo:Math.round(costo*100)/100,entregas:res.cobertura.verificadas,no_entregables:res.cobertura.pendientes,estado:res.estado_despacho,
           unidades:F.length,operarios:OPS.length,ventanas:G.filter(g=>g.tw).length,nucleo:res.metrics?.nucleo,motor:res.engine?.name||res.engine?.version}}});
       P.audit('optimizar','corrida',opt.folio,`${res.routes.length} rutas · ${fmt.km(km)} km · núcleo ${res.metrics?.nucleo}`);
-      P.aviso({ch:'app',sev:'ok',title:'Optimización terminada',body:`${opt.folio} · ${res.routes.length} rutas · ${fmt.km(km)} km`,folio:opt.folio});
-      if((res.sin_asignar||[]).length)P.aviso({ch:'app',sev:'alerta',title:`${res.sin_asignar.length} guía(s) no entregable(s)`,body:'Agregue una unidad o déjelas para la siguiente operación.',folio:opt.folio});
+      P.aviso({ch:'app',sev:res.despachable?'ok':'alerta',title:res.despachable?'Optimización terminada':'Revisar antes de despachar',body:`${opt.folio} · ${res.routes.length} rutas · ${fmt.km(km)} km`,folio:opt.folio});
+      if((res.sin_asignar||[]).length)P.aviso({ch:'app',sev:'alerta',title:`${res.sin_asignar.length} guía(s) no entregable(s)`,body:'Revise el motivo de cada guía pendiente.',folio:opt.folio});
       await P.recargar();prog.hidden=true;SEL=null;P.route();toast(`Corrida guardada · ${opt.folio}`);},()=>{prog.hidden=true;});}
 
   /* Las guías no entregables pasan a una operación nueva (siguiente día u operación) y salen de ésta. */
@@ -128,13 +130,16 @@
         <div class="legend"><span><i style="background:var(--accent)"></i>con ventana</span><span><i style="background:#7A8193"></i>sin ventana</span><span><i style="background:var(--bad)"></i>fuera del mapa</span></div></div>`;return;}
     const mp=P.makeMap($('#map'),R);P.cobertura(mp.m);const sinIdx=RUN.sin.map(x=>P.OPE.guides.findIndex(g=>g.db===(RUN.result.ltx?.node_guides||[])[x.node-1])).filter(i=>i>=0);
     if(sinIdx.length)sinIdx.forEach(i=>{const g=P.OPE.guides[i];L.circleMarker([g.lat,g.lng],{radius:6,color:'#fff',weight:2,fillColor:getComputedStyle(document.documentElement).getPropertyValue('--bad'),fillOpacity:1}).bindTooltip(`No entregable · ${esc(g.id)}`).addTo(mp.m);});
-    const sinCard=()=>RUN.sin.length?`<div class="card-b"><div class="note bad-note"><b>${RUN.sin.length} guía(s) no se pueden entregar en esta operación</b> con las unidades, capacidades y ventanas actuales.
+    const sinCard=()=>RUN.sin.length?`<div class="card-b"><div class="note bad-note"><b>${RUN.sin.length} guía(s) pendientes de asignación</b>
        <ul class="sin-l">${RUN.sin.slice(0,12).map(x=>{const g=P.OPE.guides.find(gg=>gg.db===(RUN.result.ltx?.node_guides||[])[x.node-1]);return `<li><b class="num">${esc(g?g.id:'#'+x.node)}</b>${x.ventana?` <span class="st info tw">${hhmm(x.ventana[0])}–${hhmm(x.ventana[1])}</span>`:''}<br><span class="muted">${esc(x.motivo)}</span></li>`;}).join('')}${RUN.sin.length>12?`<li class="muted">y ${RUN.sin.length-12} más…</li>`:''}</ul>
        <div class="lbl" style="margin:8px 0 4px">Sugerencias</div><div class="row">${cur?`<button class="btn sm" id="sugV">${ico('plus')} Agregar una unidad y volver a optimizar</button><button class="btn sm" id="sugN">Dejarlas para la siguiente operación</button>`:'<span class="muted">Corrida reemplazada.</span>'}</div></div></div>`:'';
-    const list=()=>{$('#side').innerHTML=`<div class="card-h"><h2>Rutas</h2><span class="sp"></span><span class="muted" style="font-size:12px">Elija una para ver el detalle</span></div>${sinCard()}<ul class="list">${R.map(r=>{const op=P.opDeRuta(r);return `<li class="ritem" tabindex="0" data-r="${r.id}">
+    const cob=RUN.result.cobertura;
+    const estado=({'listo':'Plan verificado','parcial':'Plan parcial','sin-rutas':'Sin rutas','requiere-revision':'Revisar antes de despachar'})[RUN.result.estado_despacho];
+    const resumen=cob&&estado?`<div class="card-b"><div class="note ${RUN.result.despachable?'':'warn-note'}" role="status"><b>${estado}</b><br><span class="num">${cob.asignadas} / ${cob.recibidas}</span> asignadas · <span class="num">${cob.verificadas}</span> verificadas · <span class="num">${cob.pendientes}</span> pendientes</div></div>`:'';
+    const list=()=>{$('#side').innerHTML=`<div class="card-h"><h2>Rutas</h2><span class="sp"></span><span class="muted" style="font-size:12px">Elija una para ver el detalle</span></div>${resumen}${sinCard()}<ul class="list">${R.map(r=>{const op=P.opDeRuta(r);return `<li class="ritem" tabindex="0" data-r="${r.id}">
        ${rid(r.id)}<span class="t"><b>${esc(r.vehicle?r.vehicle.name:'—')}</b> · ${esc(op?op.name:'sin operario')}</span><span class="m">${fmt.mxn(r.total)}</span>
-       <span class="s"><span class="num">${r.stops.length} entregas</span><span class="num">${fmt.km(r.km)} km</span><span class="bar ${r.volume_pct>85?'warn':''}" title="Ocupación ${r.volume_pct}%"><i style="width:${Math.min(100,r.volume_pct)}%"></i></span><span class="num">${r.volume_pct}%</span>${r.packing?'':'<span class="st bad">acomodo</span>'}</span></li>`;}).join('')}</ul>
-       ${RUN.adv.filter(a=>a.codigo==='orden-de-descarga-relajado'||a.codigo==='jornada'||a.codigo==='jornada-excedida').map(a=>`<div class="card-b"><div class="note ${a.codigo==='jornada-excedida'?'bad-note':'warn-note'}">${a.codigo==='jornada-excedida'?'<b>Horas extra</b> · ':''}${esc(a.mensaje)}</div></div>`).join('')}`;
+       <span class="s"><span class="num">${r.stops.length} entregas</span><span class="num">${fmt.km(r.km)} km</span><span class="bar ${r.volume_pct>85?'warn':''}" title="Ocupación ${r.volume_pct}%"><i style="width:${Math.min(100,r.volume_pct)}%"></i></span><span class="num">${r.volume_pct}%</span>${r.packing?(r.acceso?.factible===false?'<span class="st warn">Revisar descarga</span>':''):'<span class="st bad">acomodo</span>'}</span></li>`;}).join('')}</ul>
+       ${RUN.adv.filter(a=>a.codigo!=='guias-no-entregables').map(a=>`<div class="card-b"><div class="note ${a.codigo==='jornada-excedida'?'bad-note':'warn-note'}">${a.codigo==='jornada-excedida'?'<b>Horas extra</b> · ':''}${esc(a.mensaje)}</div></div>`).join('')}`;
       $$('#side [data-r]').forEach(li=>{const f=()=>{SEL=+li.dataset.r;detail();};li.onclick=f;li.onkeydown=e=>{if(e.key==='Enter')f();};});
       if($('#sugV'))$('#sugV').onclick=()=>pickUnits(()=>{P.route();toast('Unidades actualizadas: pulse Optimizar');});if($('#sugN'))$('#sugN').onclick=()=>pasarASiguiente($('#sugN'));mp.focus(null);};
     const detail=()=>{const r=R.find(x=>x.id===SEL);if(!r){SEL=null;return list();}mp.focus(r.id);const op=P.opDeRuta(r),h=horario(r);
@@ -142,6 +147,7 @@
       $('#side').innerHTML=`<div class="card-h"><button class="btn sm" id="bk">${ico('back')} Rutas</button><span class="sp"></span>${rid(r.id)}</div>
        <div class="card-b" style="display:flex;flex-direction:column;gap:var(--sp-3)">
         <div class="row" style="align-items:center;gap:10px">${op?P.avatar(op,44):''}<div><div class="lbl">Unidad y operario</div><b>${P.unidad(r.vehicle)} · ${esc(op?op.name:'sin operario')}</b></div></div>
+        ${r.acceso?`<div class="note ${r.acceso.factible?'':'warn-note'}">Movimientos máximos por parada · <b>${r.acceso.movimientos_max}</b></div>`:''}
         <div class="kpis kpis2">${[['Entregas',r.stops.length],['Recorrido',fmt.km(r.km)+' km'],['Tiempo en ruta',fmt.n(r.horas,1)+' h'],['Costo',fmt.mxn(r.total)]].map(([l,v])=>`<div class="kpi"><div class="lbl">${l}</div><div class="v">${v}</div></div>`).join('')}${occ('Ocupación · volumen',r.volume_pct)}${occ('Ocupación · peso',r.weight_pct)}</div>
         ${h?`<div class="row" style="gap:var(--sp-4)"><span><span class="lbl">Salida</span><div class="num">${hhmm(h.salida_min)}</div></span><span><span class="lbl">Regreso${h.estimado?' estimado':''}</span><div class="num">${hhmm(h.regreso_min)}</div></span></div>`:''}
         <div><div class="lbl" style="margin-bottom:6px">Costo</div>${[['combustible',`Combustible · ${fmt.n(r.fuel_l,1)} L de ${r.vehicle?P.COMB[r.vehicle.fuel]:''}`],['mantenimiento','Mantenimiento'],['seguro','Seguro'],['amortizacion','Amortización'],['operador',`Operario · ${fmt.n(r.horas,1)} h × ${fmt.mxn(op?op.hour:0)}`]].map(([k,l])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${l}</span><span class="num">${fmt.mxn(r.cost[k])}</span></div>`).join('')}</div>

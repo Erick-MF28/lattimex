@@ -69,3 +69,11 @@ Campos nuevos en la respuesta:
 | `lifo_estricto` | `true` si todas las rutas respetan el orden de descarga pedido; `false` si alguna se relajó. |
 | `advertencias` | Lista de avisos. `orden-de-descarga-relajado` indica qué rutas no cupieron respetando el orden de descarga y se acomodaron sin él (el operador tendrá que mover cajas al entregar). |
 | `routes[].lifo_respetado` | Ya existía: `false` en cada ruta relajada. |
+
+## Contrato de despacho de 2.0.13
+
+- `exact` exige una ruta con entregas por cada unidad. `up_to` admite unidades de reserva, incluso si hay más vehículos que destinos. El límite es de 64 vehículos. `strict_lifo: true` obliga a respetar el orden de descarga.
+- `time_windows` y `service_min` usan una entrada por punto, incluido el CEDIS en la posición cero. Cada ventana indica el intervalo permitido para iniciar el servicio, en minutos desde medianoche. Use `null` para las paradas sin ventana. `schedule.vehicle_start_min` sigue el orden de `fleet`.
+- `matrix_sec` es opcional. Envíe una matriz cuadrada de segundos de viaje entre los puntos en el mismo orden, de 0 a 86400 por celda y diagonal cero. Utilice tiempos de caminos mínimos compatibles con la red. La matriz puede ser asimétrica. Los metros siguen procediendo del mapa. Sin matriz se usa `schedule.speed_kmh`. `seed` acepta enteros de 0 a 2147483647.
+- El estado del trabajo `done` sólo indica que terminó el cálculo. Verifique `despachable` antes de emitir automáticamente. `estado_despacho` puede ser `listo`, `parcial`, `requiere-revision` o `sin-rutas`. Una solución parcial tiene `feasible=false`. Una ruta con horas extra, descarga relajada o acceso bloqueado requiere revisión.
+- `cobertura` cuenta destinos recibidos, asignados, verificados y pendientes de verificación. `sin_asignar` explica cada omisión. `engine.directed` indica si el mapa conserva sentidos. `engine.map_sha256` identifica el grafo. Consulte `metrics` para los tiempos del mapa, el motor y la expansión final.

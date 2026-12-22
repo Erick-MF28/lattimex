@@ -79,12 +79,14 @@ def solve(inst: dict, time_sec: float = 10.0, seed: int = 1) -> dict:
     core = "construccion"
     if not pendientes and ventanas._lib() is not None and disponible > 0.05:
         routes = ventanas._senda_tw(I, clientes, routes, fleet, cap, disponible, seed)
-        core = ventanas.NUCLEO
+        if getattr(I, "native_used", False):
+            core = ventanas.NUCLEO
     routes = [r for r in routes if r]
     errores = verify(I, routes, n, cap, fleet) if not pendientes else [f"{len(pendientes)} clientes sin ruta factible"]
     cost = sum(I.t[0][r[0]] + sum(I.t[a][b] for a, b in zip(r, r[1:])) + I.t[r[-1]][0] for r in routes)
     return {"instance": inst["name"], "core": core, "seed": seed, "time_sec": time_sec, "routes": routes,
             "vehicles": len(routes), "cost": cost / 10.0, "verified": not errores, "errors": errores,
+            "budget_exceeded": time.perf_counter() - t0 > time_sec,
             "wall_sec": round(time.perf_counter() - t0, 3)}
 
 

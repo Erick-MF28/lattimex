@@ -8,7 +8,7 @@ data and stores it in `data/maps/`. The Planner uses the standard OpenStreetMap 
 
 | File | Use |
 |---|---|
-| `<name>.gpickle` | Undirected road graph for the engine. Nodes in EPSG:6372 (meters), weight = segment length. |
+| `<name>.gpickle` | Directed road graph for the engine. Nodes in EPSG:6372 (meters), weight = segment length. |
 | `<name>.roads.json` | Street layer `lattimex.roads.v1` drawn by the Planner (4 classes: motorway, primary, secondary, local). |
 | `<name>.json` | Metadata: source, date, nodes, segments, attribution and SHA-256 of the graph. |
 
@@ -41,7 +41,15 @@ Add `--data FOLDER` to store the map in another data folder (see [PLANNER.md](PL
 Roads usable by delivery vehicles: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`,
 `unclassified`, `residential`, `living_street`, `service` and `road` (and their links). Areas, ways
 with `access=no|private` or `motor_vehicle=no|private`, and service ways of type parking aisle,
-driveway, drive-through and emergency access are excluded. The largest connected component is kept.
+driveway, drive-through and emergency access are excluded. Separate components are kept. A destination without a path to and from the depot stops planning.
+
+## Migration and verification
+
+**Upgrading to 2.0.13.** Rebuild the map from OSM to apply one-way rules. Older maps still open and plans generated with them require review.
+
+The XML and PBF importers preserve node order, `oneway=yes`, `-1`, `no` and vehicle overrides. Roundabouts and motorways have implicit direction. Reversible and alternating ways are excluded. Turn restrictions and live traffic remain outside the model.
+
+The metric closure computes A to B and B to A independently. After optimization the server expands the selected legs, including the return, and checks each length against the rounded matrix within 1 mm. This tolerance checks numerical consistency. Geographic precision depends on the extract and snapping.
 
 ## Data license
 

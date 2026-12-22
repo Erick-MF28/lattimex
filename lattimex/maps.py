@@ -6,7 +6,7 @@ instalación construye, una sola vez, dos archivos a partir de un extracto OSM d
 su ciudad (formato .osm XML, p. ej. exportado de Overpass o JOSM; o .osm.pbf si
 está instalado `osmium`):
 
-  data/maps/<nombre>.gpickle     grafo vial no dirigido para el motor
+  data/maps/<nombre>.gpickle     grafo vial dirigido para el motor
                                  (nodos en EPSG:6372, peso = metros)
   data/maps/<nombre>.roads.json  calles simplificadas para dibujar el mapa en el Planner
 
@@ -43,6 +43,21 @@ BLOCKED_ACCESS = {"no", "private"}
 BLOCKED_SERVICE = {"parking_aisle", "driveway", "drive-through", "emergency_access"}
 
 
+def _direction(tags):
+    """Sentido relativo al orden de los nodos de la vía OSM."""
+    for key in ("oneway:motorcar", "oneway:motor_vehicle", "oneway:vehicle", "oneway"):
+        value = (tags.get(key) or "").strip().lower()
+        if value in ("yes", "true", "1"):
+            return 1
+        if value in ("-1", "reverse"):
+            return -1
+        if value in ("no", "false", "0"):
+            return 0
+        if value in ("reversible", "alternating"):
+            return None  # Evitar vías de sentido variable sin una hora de circulación.
+    return int(tags.get("junction") in ("roundabout", "circular") or tags.get("highway") == "motorway")
+
+
 def _read_osm_xml(path: Path):
     nodes, ways = {}, []
     for _, elem in ET.iterparse(str(path), events=("end",)):
@@ -56,7 +71,7 @@ def _read_osm_xml(path: Path):
                     and tags.get("service") not in BLOCKED_SERVICE
                     and tags.get("access") not in BLOCKED_ACCESS
                     and tags.get("motor_vehicle") not in BLOCKED_ACCESS):
-                ways.append((HIGHWAY_CLASS[hw], [int(nd.get("ref")) for nd in elem.findall("nd")]))
+                ways.append((HIGHWAY_CLASS[hw], _direction(tags), [int(nd.get("ref")) for nd in elem.findall("nd")]))
             elem.clear()
     return nodes, ways
 
@@ -78,15 +93,15 @@ def _read_osm_pbf(path: Path):
                     and w.tags.get("service") not in BLOCKED_SERVICE
                     and w.tags.get("access") not in BLOCKED_ACCESS
                     and w.tags.get("motor_vehicle") not in BLOCKED_ACCESS):
-                self.ways.append((HIGHWAY_CLASS[hw], [(n.ref, n.lat, n.lon) for n in w.nodes]))
+                self.ways.append((HIGHWAY_CLASS[hw], _direction(w.tags), [(n.ref, n.lat, n.lon) for n in w.nodes]))
 
     h = Handler()
     h.apply_file(str(path), locations=True)
     nodes, ways = {}, []
-    for cls, refs in h.ways:
+    for cls, direction, refs in h.ways:
         for ref, lat, lon in refs:
             nodes[ref] = (lat, lon)
-        ways.append((cls, [r for r, _, _ in refs]))
+        ways.append((cls, direction, [r for r, _, _ in refs]))
     return nodes, ways
 
 
@@ -106,24 +121,32 @@ def build_map(source: Path, name: str, out_dir: Path) -> dict:
             projected[ref] = (round(x, 2), round(y, 2))
         return projected[ref]
 
-    graph = nx.Graph()
-    for _, refs in ways:
-        refs = [r for r in refs if r in nodes]
+    graph = nx.DiGraph(road_format=2)
+    for cls, direction, refs in ways:
+        if direction is None:
+            continue
         for a, b in zip(refs, refs[1:]):
+            if a not in nodes or b not in nodes:
+                continue
             pa, pb = xy(a), xy(b)
             if pa == pb:
                 continue
             w = math.dist(pa, pb)
-            if not graph.has_edge(pa, pb) or graph[pa][pb]["weight"] > w:
-                graph.add_edge(pa, pb, weight=w)
-    largest = max(nx.connected_components(graph), key=len)
-    graph = graph.subgraph(largest).copy()
-    keep = set(largest)
+            if direction >= 0:
+                graph.add_edge(pa, pb, weight=w, road_class=cls)
+            if direction <= 0:
+                graph.add_edge(pb, pa, weight=w, road_class=cls)
+    if not graph:
+        raise ValueError("El extracto no tiene tramos disponibles")
+    # No borrar los callejones sin salida ni reubicar un destino aislado en otra calle.
+    keep = set(graph)
 
     # Capa visual: cada vía como polilínea (lat, lng con 5 decimales ≈ 1 m),
     # codificada en diferencias enteras para reducir el tamaño del archivo.
     layers = [[] for _ in range(4)]
-    for cls, refs in ways:
+    for cls, direction, refs in ways:
+        if direction is None:
+            continue
         pts = [nodes[r] for r in refs if r in nodes and xy(r) in keep]
         if len(pts) < 2:
             continue
@@ -143,7 +166,7 @@ def build_map(source: Path, name: str, out_dir: Path) -> dict:
              "bbox": [min(lats), min(lons), max(lats), max(lons)],
              "classes": ["autopista", "principal", "secundaria", "local"], "layers": layers}
     rpath.write_text(json.dumps(roads, separators=(",", ":")), encoding="utf-8")
-    meta = {"name": name, "source": source.name, "built": time.strftime("%Y-%m-%d %H:%M:%S"),
+    meta = {"directed": True, "road_format": 2, "name": name, "source": source.name, "built": time.strftime("%Y-%m-%d %H:%M:%S"),
             "crs": GRAPH_CRS, "bbox": [min(lats), min(lons), max(lats), max(lons)],
             "nodes": graph.number_of_nodes(), "edges": graph.number_of_edges(),
             "roads_bytes": rpath.stat().st_size, "attribution": ATTRIBUTION,

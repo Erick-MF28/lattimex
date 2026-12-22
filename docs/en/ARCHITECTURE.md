@@ -1,6 +1,6 @@
 # Architecture
 
-Version 2.0.12 uses engine `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) without delivery
+Version 2.0.13 uses engine `lattimex-engine-2.0.13`: SENDA5 (`native/senda5_core.cpp`) without delivery
 windows, SENDA-TW (`native/senda_tw_core.cpp`) with windows, and P3L with H4 as fallback for 3D loading.
 [SENDA5 results](SENDA5.md) · [SENDA-TW guide](../../paper/senda_tw_guide_en.pdf).
 
@@ -37,8 +37,7 @@ Planner (lattimex/planner_v2)               python -m lattimex serve  → lattim
 1. The Planner sends `POST /api/engine/v1/solve` with coordinates, fleet, packages and constraints.
 2. The server validates the request (same contract that production used) and creates a job.
 3. `map_preparation` snaps each point to the road network and computes the street distance matrix.
-4. `engine_runtime.solve` routes with effective capacity, packs each route in 3D, repairs with the
-   fixed fleet and generates the unloading plan.
+4. The engine checks routes against their assigned vehicles. For time windows, `plan_fisico` tries moves and swaps and checks timing, weight, volume, packing and door access. The server expands each leg on the same graph and checks its length, including the return trip.
 5. The Planner polls `GET /api/engine/v1/jobs/<id>` until the status is `done`, draws the routes on
    the street layer and stores the run in the local database.
 
@@ -67,5 +66,5 @@ it cannot load the OpenStreetMap tiles. See [MAPS.md](MAPS.md).
 
 - The EPSG:6372 projection is designed for Mexico; it works in other countries, but with more
   distortion over long distances.
-- The graph is undirected: it does not consider one-way streets or forbidden turns.
+- The directed graph follows one-way rules. Turn restrictions and live traffic remain outside the model.
 - One job at a time; up to 1000 points per run and 300 s of computation.

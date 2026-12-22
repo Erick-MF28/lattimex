@@ -1,6 +1,6 @@
 # Arquitectura
 
-La versión 2.0.12 usa el motor `lattimex-engine-2.0.0`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
+La versión 2.0.13 usa el motor `lattimex-engine-2.0.13`: SENDA5 (`native/senda5_core.cpp`) sin ventanas de
 entrega, SENDA-TW (`native/senda_tw_core.cpp`) con ventanas, y P3L con H4 de respaldo para el acomodo 3D.
 [Resultados de SENDA5](SENDA5.md) · [guía de SENDA-TW](../paper/guia_senda_tw.pdf).
 
@@ -37,8 +37,7 @@ Planner (lattimex/planner_v2)               python -m lattimex serve  → lattim
 1. El Planner envía `POST /api/engine/v1/solve` con coordenadas, flota, paquetes y restricciones.
 2. El servidor valida la solicitud (mismo contrato que usaba producción) y crea un trabajo.
 3. `map_preparation` ubica cada punto en la red vial y calcula la matriz de distancias por calle.
-4. `engine_runtime.solve` rutea con capacidad efectiva, empaca cada ruta en 3D, repara con flota fija
-   y genera el plan de descarga.
+4. El motor valida cada ruta según la unidad asignada. Con ventanas, `plan_fisico` intenta traslados e intercambios y verifica horarios, kg, volumen, acomodo y acceso a las puertas. El servidor expande cada tramo sobre la misma red y comprueba los metros, incluido el regreso.
 5. El Planner consulta `GET /api/engine/v1/jobs/<id>` hasta que el estado es `done`, dibuja las rutas
    sobre la capa de calles y guarda la corrida en la base local.
 
@@ -67,5 +66,5 @@ no puede cargar las teselas de OpenStreetMap. Ver [MAPS.md](MAPS.md).
 
 - La proyección EPSG:6372 está pensada para México; en otros países funciona, pero con más
   distorsión en distancias largas.
-- El grafo es no dirigido: no considera sentidos de circulación ni vueltas prohibidas.
+- El grafo dirigido respeta el sentido de las vías. Las restricciones de giro y el tráfico en vivo quedan fuera del modelo.
 - Un trabajo a la vez; hasta 1000 puntos por corrida y 300 s de cómputo.

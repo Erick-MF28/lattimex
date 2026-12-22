@@ -41,6 +41,7 @@
 // Compilar: python -m lattimex build   (o: g++ -O3 -shared -fPIC -o libsenda5.so senda5_core.cpp)
 
 #include <vector>
+#include <cassert>
 #include <algorithm>
 #include <random>
 #include <chrono>
@@ -1191,14 +1192,24 @@ static Sol s3_sisr(const Ctx& c, Ctx& mut, Sol start, double timeLimit, uint64_t
         if (stamp[ri] != iterStamp) { stamp[ri] = iterStamp; saved.push_back({ri, rt[ri]}); }
     };
     auto restore = [&]() {
+        // Un cliente pudo pasar de A a B. Limpiar B después de restaurar A
+        // borraría la nueva referencia. Invalidar todas antes de reindexar.
+        for (const auto& s : saved)
+            for (int v : rt[s.ri]) routeOf[v] = posOf[v] = -1;
         for (auto& s : saved) {
             bool emptyNow = rt[s.ri].empty();
-            for (int v : rt[s.ri]) routeOf[v] = -1;
             rt[s.ri].swap(s.r);
             reindex(s.ri);
             bool emptyThen = rt[s.ri].empty();
             if (emptyNow && !emptyThen) ++nonEmpty; else if (!emptyNow && emptyThen) --nonEmpty;
         }
+#ifdef LATTIMEX_CHECK_RESTORE
+        for (const auto& s : saved) {
+            const auto& r = rt[s.ri];
+            for (size_t p = 0; p < r.size(); ++p)
+                assert(routeOf[r[p]] == s.ri && posOf[r[p]] == (int)p);
+        }
+#endif
     };
 
     // --- RE: eliminación de rutas en flota libre ---

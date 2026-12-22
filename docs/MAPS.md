@@ -8,7 +8,7 @@ OpenStreetMap (con atribución, solo el área visible) y recurre a la capa propi
 
 | Archivo | Uso |
 |---|---|
-| `<nombre>.gpickle` | Grafo vial no dirigido para el motor. Nodos en EPSG:6372 (metros), peso = longitud del tramo. |
+| `<nombre>.gpickle` | Grafo vial dirigido para el motor. Nodos en EPSG:6372 (metros), peso = longitud del tramo. |
 | `<nombre>.roads.json` | Capa de calles `lattimex.roads.v1` que dibuja el Planner (4 clases: autopista, principal, secundaria, local). |
 | `<nombre>.json` | Metadatos: fuente, fecha, nodos, tramos, atribución y SHA-256 del grafo. |
 
@@ -41,7 +41,15 @@ Agregue `--data CARPETA` para guardar el mapa en otra carpeta de datos (ver [PLA
 Vías transitables para vehículos de reparto: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`,
 `unclassified`, `residential`, `living_street`, `service` y `road` (y sus enlaces). Se excluyen áreas,
 vías con `access=no|private` o `motor_vehicle=no|private`, y servicios de tipo estacionamiento,
-cochera, autoservicio y acceso de emergencia. Se conserva el componente conexo más grande.
+cochera, autoservicio y acceso de emergencia. Se conservan los componentes separados. Un destino sin conexión en ambos sentidos con el CEDIS detiene el cálculo.
+
+## Migración y verificación
+
+**Actualización a 2.0.13.** Vuelva a preparar el mapa desde el extracto OSM para aplicar sentidos de circulación. Los mapas anteriores siguen abriendo y las rutas quedan pendientes de revisión.
+
+El importador XML y PBF conserva el orden de los nodos y admite `oneway=yes`, `-1`, `no` y excepciones por tipo de vehículo. Aplica los sentidos implícitos de glorietas y autopistas y excluye las vías reversibles o alternantes. Quedan fuera las restricciones de giro y el tráfico en tiempo real.
+
+La clausura métrica calcula por separado la distancia de A a B y de B a A. Tras optimizar, el servidor reconstruye sólo los tramos elegidos y verifica su longitud con una tolerancia de 1 mm frente a la matriz redondeada. Ese margen mide consistencia numérica. La precisión geográfica depende del extracto y del ajuste de cada coordenada a la red.
 
 ## Licencia de los datos
 

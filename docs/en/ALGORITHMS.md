@@ -28,8 +28,8 @@ python -m lattimex build          # compiles the 8 cores in this table
   Read them in order: SENDA → SENDA2 → SENDA3 → SENDA5 → SENDA-TW. Source comments are in Spanish.
 - CVRPLIB (`.vrp`) and Solomon and Gehring-Homberger (`.txt`) instances are downloaded from their public sites;
   the repository does not include them. `--bks` prints the gap to the best known solution.
-- The time-window core shares SENDA5's loop. [Guide 4](../../paper/senda_tw_guide_en.pdf) describes a restore bug
-  fixed in SENDA-TW that is also present in SENDA5's CVRP core; its effect on CVRP has not been measured yet.
+- In 2.0.13 SENDA5 fixes the restore issue described for SENDA-TW in [Guide 4](../../paper/senda_tw_guide_en.pdf). All affected indices are cleared before any route is rebuilt. Published benchmarks refer to earlier versions.
+- For CVRP, `--reloj-completo` compensates for the internal 20% reserve with a small margin for finishing. TW deducts preparation time before invoking C++. Compare measured times and `budget_exceeded` across runs.
 
 ## 3D loading
 
